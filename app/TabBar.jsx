@@ -44,7 +44,7 @@ export default function TabBar() {
   };
   return (
     <nav className="tabbar">
-      {tab("/today", "Today", "today", ["/profile"])}
+      {tab("/today", "Today", "today", ["/profile", "/coach"])}
       {tab("/plan", "Plan", "plan")}
       {tab("/food", "Food", "food")}
       {tab("/workouts", "Train", "train", ["/stopwatch"])}

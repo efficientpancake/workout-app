@@ -19,6 +19,7 @@ export default function FoodPicker({
   excludeMeals = false,
   addLabel = "Add",
   doneLink = null,
+  initialPick = null,
 }) {
   const [view, setView] = useState("list");
   const [picked, setPicked] = useState(null); // { food, initial }
@@ -77,6 +78,10 @@ export default function FoodPicker({
     setView("add");
     setStatus("");
   };
+
+  useEffect(() => {
+    if (initialPick) pick(initialPick.food, { amount: initialPick.amount, unit: initialPick.unit });
+  }, [initialPick]);
 
   const onCode = useCallback(async (code) => {
     setView("list");

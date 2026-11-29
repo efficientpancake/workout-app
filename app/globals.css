@@ -1386,3 +1386,129 @@ h3 {
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
+
+/* Coach suggestions: tap a food to open it ready to add */
+.coach-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--paper-line);
+  border-radius: 12px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 160ms var(--ease);
+}
+.coach-pick:active {
+  transform: scale(0.98);
+}
+.coach-pick-name {
+  font-weight: 700;
+  font-size: 17px;
+}
+.coach-pick-nums {
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+
+.form-screen .btn.big.ask-coach {
+  margin-top: 4px;
+  background: var(--board-3);
+  color: var(--chalk);
+}
+
+/* Coach chat */
+.coach-chat .back-link {
+  align-self: flex-start;
+  text-decoration: none;
+}
+.coach-chat .run-title {
+  margin-top: 4px;
+}
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bubble {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 18px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 88%;
+}
+.coach-bubble {
+  align-self: flex-start;
+  background: var(--paper);
+  color: var(--ink);
+  border-bottom-left-radius: 6px;
+}
+.me-bubble {
+  align-self: flex-end;
+  background: var(--board-3);
+  color: var(--chalk);
+  border-bottom-right-radius: 6px;
+}
+.coach-bubble.thinking {
+  color: var(--ink-soft);
+}
+.quick-asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 10px;
+}
+.quick-ask {
+  border: 1.5px solid var(--line);
+  background: none;
+  color: var(--chalk);
+  font: inherit;
+  font-size: 16px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.quick-ask:disabled {
+  opacity: 0.45;
+}
+.chat-form {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+.chat-form textarea {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1.4;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  resize: none;
+}
+.chat-form textarea:focus {
+  outline: none;
+  border-color: var(--carrot);
+}
+.chat-form .send-btn {
+  flex: none;
+  padding: 0 18px;
+  font-size: 18px;
+}
+.chat-note {
+  margin-top: 10px;
+}

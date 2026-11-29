@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   addActivity,
   addFood,
@@ -39,6 +40,7 @@ export default function Today() {
   const [moves, setMoves] = useState([]);
   const [week, setWeek] = useState([]);
   const [error, setError] = useState("");
+  const router = useRouter();
 
   useEffect(() => {
     setDate(new URLSearchParams(window.location.search).get("date") || localDate());
@@ -97,6 +99,14 @@ export default function Today() {
       setError(e.message);
     }
     setBusy(false);
+  };
+
+  // Open the food ready to add, at the suggested amount.
+  const addPick = (p) => {
+    try {
+      sessionStorage.setItem("fgf-pick", JSON.stringify({ food: p.food, amount: p.amount, unit: p.unit }));
+    } catch {}
+    router.push("/food");
   };
 
   if (!date || profile === undefined) return <main className="screen" />;
@@ -203,10 +213,24 @@ export default function Today() {
             {coachTips({ profile, entries, byDay, foods, date, isToday }).map((t, i) => (
               <li key={i} className={t.kind}>
                 {t.text}
+                {t.picks?.map((p) => (
+                  <button key={p.food.name} className="coach-pick" onClick={() => addPick(p)}>
+                    <span className="coach-pick-name">{p.food.name}</span>
+                    <span className="coach-pick-nums">
+                      {fmtG(p.grams)} g {t.text.includes("fiber") ? "fiber" : "protein"} for {Math.round(p.calories)} cal
+                    </span>
+                  </button>
+                ))}
               </li>
             ))}
           </ul>
         </section>
+      )}
+
+      {profile && isToday && (
+        <Link className="btn big link-as-btn ask-coach" href="/coach">
+          Ask the coach
+        </Link>
       )}
 
       <h2 className="list-title">Eaten {isToday ? "today" : "this day"}</h2>
@@ -246,6 +270,8 @@ export default function Today() {
     </main>
   );
 }
+
+const fmtG = (g) => (g >= 10 ? Math.round(g) : Math.round(g * 10) / 10);
 
 // "1 hr 5 min", "45 min".
 function duration(mins) {

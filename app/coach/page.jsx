@@ -1,0 +1,218 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { caloriesByDay, getProfile, listActivities, listFood, listMeals, localDate } from "../../lib/db";
+import { describeAmount } from "../../lib/nutrition";
+import { mealTotals, shiftDate } from "../../lib/meals";
+
+// Talk your day through with the coach. It sees today's log, your targets,
+// your last week and your saved meals. The conversation stays on this phone
+// and starts fresh each day.
+const QUICK = [
+  "What should I eat next?",
+  "I'm hungry but almost at my target",
+  "How did I do today?",
+  "Plan my dinner",
+];
+
+const STORE = "fgf-coach";
+const sum = (rows, key) => rows.reduce((a, r) => a + (Number(r[key]) || 0), 0);
+const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
+
+function loadChat(date) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+    if (saved?.date === date && Array.isArray(saved.messages)) return saved.messages;
+  } catch {}
+  return [];
+}
+
+function saveChat(date, messages) {
+  try {
+    localStorage.setItem(STORE, JSON.stringify({ date, messages }));
+  } catch {}
+}
+
+// Everything the coach knows, built fresh for each message.
+function buildContext({ profile, entries, byDay, moves, meals, date }) {
+  const eaten = Math.round(sum(entries, "calories"));
+  const target = profile?.calorie_target ?? null;
+  const last7 = [];
+  for (let i = 1; i <= 7; i++) {
+    const d = shiftDate(date, -i);
+    if (byDay[d] > 0) last7.push({ date: d, calories: Math.round(byDay[d]) });
+  }
+  return {
+    today: date,
+    timeNow: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+    targets: {
+      calories: target,
+      protein_g: profile?.protein_target ?? null,
+      fiber_g: profile?.fiber_target ?? null,
+    },
+    eatenToday: {
+      calories: eaten,
+      protein_g: r1(sum(entries, "protein")),
+      carbs_g: r1(sum(entries, "carbs")),
+      sugar_g: r1(sum(entries, "sugar")),
+      fat_g: r1(sum(entries, "fat")),
+      fiber_g: r1(sum(entries, "fiber")),
+    },
+    caloriesLeft: target != null ? target - eaten : null,
+    foodsToday: entries.map((e) => ({
+      name: e.food.name,
+      amount: describeAmount(e.food, e.amount, e.unit),
+      calories: Math.round(e.calories || 0),
+      protein_g: r1(e.protein),
+      carbs_g: r1(e.carbs),
+      fat_g: r1(e.fat),
+      fiber_g: r1(e.fiber),
+    })),
+    exerciseToday: moves.map((m) => ({ name: m.name, minutes: m.minutes, caloriesBurnedEstimate: m.calories || null })),
+    exerciseNote: "Calories burned are informational. Her calorie target already includes her activity level, so burned calories are not added back.",
+    last7DaysCalories: last7,
+    savedMeals: meals.map((m) => {
+      const p = mealTotals(m).perServing;
+      return { name: m.name, perServing: { calories: p.calories, protein_g: p.protein, carbs_g: p.carbs, fat_g: p.fat, fiber_g: p.fiber } };
+    }),
+  };
+}
+
+function greeting(ctx) {
+  const left = ctx.caloriesLeft;
+  const proteinToGo = ctx.targets.protein_g != null ? Math.max(0, Math.round(ctx.targets.protein_g - ctx.eatenToday.protein_g)) : null;
+  const parts = [];
+  if (left != null) parts.push(left >= 0 ? `${left.toLocaleString()} calories left` : `${(-left).toLocaleString()} calories over`);
+  if (proteinToGo) parts.push(`${proteinToGo} g protein to go`);
+  return parts.length ? `I can see today's log. ${parts.join(", ")}. What's on your mind?` : "I can see today's log. What's on your mind?";
+}
+
+async function askCoach(messages, context) {
+  const res = await fetch("/api/coach", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages, context }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!data) throw new Error(`The coach took too long to answer (${res.status}). Try again.`);
+  if (data.error === "nokey") throw new Error("The coach isn't set up yet. It needs an Anthropic API key in Vercel, then a redeploy.");
+  if (data.error === "badkey") throw new Error("Anthropic didn't accept the API key in Vercel. Check it was pasted in full, then redeploy.");
+  if (data.error === "credit") throw new Error("Your Anthropic account is out of credit. Add some under Billing at console.anthropic.com.");
+  if (data.error === "busy") throw new Error("The coach is busy. Wait a minute and try again.");
+  if (!res.ok || !data.reply) throw new Error(`The coach didn't answer (${data.detail || res.status}). Try again.`);
+  return data.reply;
+}
+
+export default function Coach() {
+  const [date] = useState(() => localDate());
+  const [data, setData] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [draft, setDraft] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const [error, setError] = useState("");
+  const endRef = useRef(null);
+
+  const load = async () => {
+    const [profile, entries, byDay, moves, meals] = await Promise.all([
+      getProfile(),
+      listFood(date),
+      caloriesByDay(shiftDate(date, -7), date),
+      listActivities(date, date),
+      listMeals(),
+    ]);
+    const next = { profile, entries, byDay, moves, meals };
+    setData(next);
+    return next;
+  };
+
+  useEffect(() => {
+    setMessages(loadChat(date));
+    load().catch((e) => setError(e.message));
+  }, []);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, thinking]);
+
+  const send = async (text) => {
+    const t = text.trim();
+    if (!t || thinking) return;
+    setError("");
+    const next = [...messages, { role: "user", text: t }];
+    setMessages(next);
+    saveChat(date, next);
+    setDraft("");
+    setThinking(true);
+    try {
+      // Fresh numbers each time, in case you logged something since.
+      const fresh = await load().catch(() => data);
+      const reply = await askCoach(next, buildContext({ ...fresh, date }));
+      const done = [...next, { role: "assistant", text: reply }];
+      setMessages(done);
+      saveChat(date, done);
+    } catch (e) {
+      setError(e.message);
+    }
+    setThinking(false);
+  };
+
+  const ctx = data ? buildContext({ ...data, date }) : null;
+
+  return (
+    <main className="screen form-screen coach-chat">
+      <Link className="link-btn plain-left back-link" href="/today">
+        ‹ Today
+      </Link>
+      <h1 className="run-title">Coach</h1>
+
+      <div className="chat-log" aria-live="polite">
+        {ctx && <p className="bubble coach-bubble">{greeting(ctx)}</p>}
+        {messages.map((m, i) => (
+          <p key={i} className={`bubble ${m.role === "user" ? "me-bubble" : "coach-bubble"}`}>
+            {m.text}
+          </p>
+        ))}
+        {thinking && <p className="bubble coach-bubble thinking">Thinking...</p>}
+        <div ref={endRef} />
+      </div>
+
+      {error && <p className="error">{error}</p>}
+
+      <div className="quick-asks">
+        {QUICK.map((q) => (
+          <button key={q} className="quick-ask" disabled={thinking || !data} onClick={() => send(q)}>
+            {q}
+          </button>
+        ))}
+      </div>
+
+      <form
+        className="chat-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(draft);
+        }}
+      >
+        <textarea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              send(draft);
+            }
+          }}
+          placeholder="Ask anything about food or your day"
+          rows={2}
+          aria-label="Message the coach"
+        />
+        <button className="btn go send-btn" disabled={thinking || !draft.trim() || !data}>
+          Send
+        </button>
+      </form>
+
+      <p className="muted small chat-note">Your food log is sent to Anthropic to answer. About 1 cent a message.</p>
+    </main>
+  );
+}

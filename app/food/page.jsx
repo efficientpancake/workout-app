@@ -10,10 +10,19 @@ import { mealToFood } from "../../lib/meals";
 export default function Food() {
   const [date, setDate] = useState(null);
   const [meals, setMeals] = useState([]);
+  const [initialPick, setInitialPick] = useState(null);
 
   useEffect(() => {
     setDate(new URLSearchParams(window.location.search).get("date") || localDate());
     listMeals().then(setMeals).catch(() => {});
+    // A food the coach suggested, to open ready to add.
+    try {
+      const raw = sessionStorage.getItem("fgf-pick");
+      if (raw) {
+        sessionStorage.removeItem("fgf-pick");
+        setInitialPick(JSON.parse(raw));
+      }
+    } catch {}
   }, []);
 
   if (!date) return <main className="screen form-screen" />;
@@ -33,6 +42,7 @@ export default function Food() {
         title="Add food"
         subtitle={`Adding to ${dayLabel}`}
         extraLists={mealList}
+        initialPick={initialPick}
         onSave={({ food, amount, unit, totals }) => addFood({ eaten_on: date, food, amount, unit, ...totals })}
         doneLink={<Link href={isToday ? "/today" : `/today?date=${date}`}>See {isToday ? "today" : "that day"}</Link>}
       />
