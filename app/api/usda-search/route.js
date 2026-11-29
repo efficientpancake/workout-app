@@ -46,7 +46,29 @@ const NUTRIENT_IDS = {
   fat: [1004],
   fiber: [1079],
   sodiumMg: [1093],
+  satFat: [1258],
+  potassium: [1092],
+  calcium: [1087],
+  iron: [1089],
+  magnesium: [1090],
+  zinc: [1095],
+  phosphorus: [1091],
+  copper: [1098],
+  selenium: [1103],
+  iodine: [1100],
+  vitA: [1106],
+  thiamin: [1165],
+  riboflavin: [1166],
+  niacin: [1167],
+  b6: [1175],
+  folate: [1177],
+  b12: [1178],
+  vitC: [1162],
+  vitD: [1114],
 };
+
+// Vitamins and minerals, in the units lib/targets.js uses (USDA uses the same).
+const MICROS = ["satFat", "potassium", "calcium", "iron", "magnesium", "zinc", "phosphorus", "copper", "selenium", "iodine", "vitA", "thiamin", "riboflavin", "niacin", "b6", "folate", "b12", "vitC", "vitD"];
 
 // Into the app's food shape: nutrients per 100 g, plus the USDA's usual
 // portion (often "1 cup") as one serving.
@@ -64,6 +86,7 @@ function toFood(f) {
     .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
   const portion = measures.find((m) => /^1 cup\b/i.test(m.disseminationText)) || measures[0];
   const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
+  const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
   return {
     name: f.description,
     brand: null,
@@ -81,6 +104,7 @@ function toFood(f) {
       fat: r1(get(NUTRIENT_IDS.fat)),
       fiber: r1(get(NUTRIENT_IDS.fiber)),
       salt: sodium == null ? null : r1((sodium * 2.5) / 1000),
+      ...Object.fromEntries(MICROS.map((k) => [k, r2(get(NUTRIENT_IDS[k]))])),
     },
   };
 }

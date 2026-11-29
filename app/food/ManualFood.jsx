@@ -27,6 +27,7 @@ export default function ManualFood({ barcode, onDone, onCancel }) {
         carbs: n("carbs"),
         sugar: n("sugar"),
         fat: n("fat"),
+        satFat: n("satFat"),
         fiber: n("fiber"),
         salt: n("salt"),
       },

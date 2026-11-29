@@ -151,3 +151,9 @@ create policy "needs code" on public.shopping_items as restrictive to authentica
 -- Newer Supabase projects don't let signed-in users reach new tables until
 -- they're granted. The rules above still limit each person to their own rows.
 grant select, insert, update, delete on all tables in schema public to authenticated;
+
+-- 29 Nov 2026: UK nutrient targets. Date of birth keeps age-based targets
+-- current (iron changes at 50); protein_per_kg is the optional personal
+-- protein goal (empty means the official 45 g). Safe to run more than once.
+alter table public.profiles add column if not exists birth_date date;
+alter table public.profiles add column if not exists protein_per_kg numeric;

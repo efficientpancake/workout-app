@@ -36,7 +36,7 @@ export default function FoodPicker({
   const keep = (list) => (excludeMeals ? list.filter((it) => it.food.source !== "meal") : list);
 
   useEffect(() => {
-    recentFoods().then(setRecent).catch(() => {});
+    recentFoods().then((r) => setRecent(r.filter((x) => x.food.source !== "supplement"))).catch(() => {});
     listFavorites().then(setFavorites).catch(() => {});
   }, []);
 
@@ -60,7 +60,7 @@ export default function FoodPicker({
   const doSave = async (food, amount, unit) => {
     await onSave({ food, amount, unit, totals: totalsFor(food, amount, unit) });
     setAdded(`Added ${food.name}, ${describeAmount(food, amount, unit)}.`);
-    recentFoods().then(setRecent).catch(() => {});
+    recentFoods().then((r) => setRecent(r.filter((x) => x.food.source !== "supplement"))).catch(() => {});
   };
 
   // One tap: use your usual amount.

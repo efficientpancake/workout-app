@@ -13,6 +13,7 @@ import {
   lbToKg,
   suggestTargets,
 } from "../../lib/nutrition";
+import { DEFAULT_PROTEIN_PER_KG, OFFICIAL_PROTEIN_G, ageOf } from "../../lib/targets";
 
 // Your stats and daily goals. The form shows kg/cm or lb/ft; everything is
 // saved in kg and cm.
@@ -20,6 +21,7 @@ const BLANK = {
   units: "metric",
   sex: "",
   age: "",
+  birth: "",
   cm: "",
   ft: "",
   inches: "",
@@ -27,8 +29,8 @@ const BLANK = {
   activity: "",
   pace: 0.5,
   calories: "",
-  protein: "",
-  fiber: "",
+  proteinMode: false,
+  perKg: String(DEFAULT_PROTEIN_PER_KG),
 };
 
 // Pace choices in kg per week for the current units (1 lb is 0.454 kg).
@@ -52,7 +54,9 @@ export default function Profile() {
     return {
       units: form.units,
       sex: form.sex || null,
-      age: Number(form.age) || null,
+      age: form.birth ? ageOf({ birth_date: form.birth }) : Number(form.age) || null,
+      birth_date: form.birth || null,
+      protein_per_kg: form.proteinMode && Number(form.perKg) > 0 ? Number(form.perKg) : null,
       height_cm: height_cm ? Math.round(height_cm * 10) / 10 : null,
       weight_kg: weight_kg ? Math.round(weight_kg * 10) / 10 : null,
       activity: form.activity || null,
@@ -72,7 +76,8 @@ export default function Profile() {
         setForm({
           units: p.units || "metric",
           sex: p.sex || "",
-          age: p.age ?? "",
+          age: p.birth_date ? "" : ageOf(p) ?? "",
+          birth: p.birth_date || "",
           cm: p.height_cm ? String(Math.round(p.height_cm)) : "",
           ft: p.height_cm ? String(ft) : "",
           inches: p.height_cm ? String(inches) : "",
@@ -82,8 +87,8 @@ export default function Profile() {
           activity: p.activity || "",
           pace: p.pace_kg_week ?? 0.5,
           calories: keep(p.calorie_target, s?.calories),
-          protein: keep(p.protein_target, s?.protein),
-          fiber: keep(p.fiber_target, s?.fiber),
+          proteinMode: !!p.protein_per_kg,
+          perKg: String(p.protein_per_kg || DEFAULT_PROTEIN_PER_KG),
         });
       })
       .catch((e) => setMessage(e.message))
@@ -120,12 +125,16 @@ export default function Profile() {
       await saveProfile({
         ...stats,
         calorie_target: Number(form.calories) || suggested.calories,
-        protein_target: Number(form.protein) || suggested.protein,
-        fiber_target: Number(form.fiber) || suggested.fiber,
+        protein_target: suggested.protein,
+        fiber_target: suggested.fiber,
       });
       window.location.assign("/today");
     } catch (err) {
-      setMessage(err.message);
+      setMessage(
+        /birth_date|protein_per_kg/.test(err.message)
+          ? "Supabase needs two new columns first. Run the new lines at the end of supabase/schema.sql in the SQL Editor, then save again."
+          : err.message
+      );
       setSaving(false);
     }
   };
@@ -162,9 +171,16 @@ export default function Profile() {
         </label>
 
         <label className="field">
-          <span>Age</span>
-          <input inputMode="numeric" value={form.age} onChange={(e) => set("age", e.target.value.replace(/\D/g, ""))} />
+          <span>Date of birth</span>
+          <input type="date" value={form.birth} onChange={(e) => set("birth", e.target.value)} />
         </label>
+        {!form.birth && (
+          <label className="field">
+            <span>Or your age</span>
+            <input inputMode="numeric" value={form.age} onChange={(e) => set("age", e.target.value.replace(/\D/g, ""))} />
+          </label>
+        )}
+        <p className="muted small">Your date of birth keeps age-based targets up to date (iron changes at 50).</p>
 
         {imperial ? (
           <div className="field">
@@ -234,14 +250,33 @@ export default function Profile() {
           <span>Calories</span>
           <input inputMode="numeric" placeholder={suggested ? String(suggested.calories) : ""} value={form.calories} onChange={(e) => set("calories", e.target.value.replace(/\D/g, ""))} />
         </label>
-        <label className="field">
-          <span>Protein (g)</span>
-          <input inputMode="numeric" placeholder={suggested ? String(suggested.protein) : ""} value={form.protein} onChange={(e) => set("protein", e.target.value.replace(/\D/g, ""))} />
-        </label>
-        <label className="field">
-          <span>Fiber (g)</span>
-          <input inputMode="numeric" placeholder={suggested ? String(suggested.fiber) : ""} value={form.fiber} onChange={(e) => set("fiber", e.target.value.replace(/\D/g, ""))} />
-        </label>
+        <div className="field">
+          <span>Protein</span>
+          <label className="check-row">
+            <input type="checkbox" checked={form.proteinMode} onChange={(e) => set("proteinMode", e.target.checked)} />
+            Use a higher personal goal
+          </label>
+          {form.proteinMode ? (
+            <>
+              <div className="pair">
+                <label>
+                  <input inputMode="decimal" value={form.perKg} onChange={(e) => set("perKg", e.target.value.replace(/[^\d.]/g, ""))} />
+                  g per kg of body weight
+                </label>
+              </div>
+              <p className="muted small">
+                {stats.weight_kg && Number(form.perKg) > 0
+                  ? `${Math.round(stats.weight_kg * Number(form.perKg))} g a day at your weight. 1.0 to 1.2 g per kg is a common goal while losing weight.`
+                  : "Enter your weight above to see it in grams."}
+              </p>
+            </>
+          ) : (
+            <p className="muted small">The official UK minimum, {OFFICIAL_PROTEIN_G} g a day.</p>
+          )}
+        </div>
+        <p className="muted small">
+          Fiber and every other nutrient follow the UK recommendations. <Link href="/targets">See all targets</Link>
+        </p>
 
         <button className="btn go big" disabled={saving}>{saving ? "Saving..." : "Save goals"}</button>
         {message && <p className="error">{message}</p>}

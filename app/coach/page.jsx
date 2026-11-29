@@ -5,6 +5,8 @@ import Link from "next/link";
 import { caloriesByDay, getProfile, listActivities, listFood, listMeals, localDate } from "../../lib/db";
 import { describeAmount } from "../../lib/nutrition";
 import { mealTotals, shiftDate } from "../../lib/meals";
+import { targetValue } from "../../lib/targets";
+import { nutrientRows } from "../today/Nutrients";
 
 // Talk your day through with the coach. It sees today's log, your targets,
 // your last week and your saved meals. The conversation stays on this phone
@@ -48,8 +50,8 @@ function buildContext({ profile, entries, byDay, moves, meals, date }) {
     timeNow: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
     targets: {
       calories: target,
-      protein_g: profile?.protein_target ?? null,
-      fiber_g: profile?.fiber_target ?? null,
+      protein_g: targetValue(profile, "protein"),
+      fiber_g: targetValue(profile, "fiber"),
     },
     eatenToday: {
       calories: eaten,
@@ -60,7 +62,22 @@ function buildContext({ profile, entries, byDay, moves, meals, date }) {
       fiber_g: r1(sum(entries, "fiber")),
     },
     caloriesLeft: target != null ? target - eaten : null,
+    // UK daily targets (minimums to reach, maximums to stay under). amount
+    // null means today's foods have no data for it, not zero.
+    nutrientTargetsUK: profile
+      ? nutrientRows(profile, entries).map((r) => ({
+          name: r.label,
+          kind: r.kind === "min" ? "minimum" : "maximum",
+          target: r.target,
+          unit: r.unit,
+          amountToday: r.amount == null ? null : Math.round(r.amount * 10) / 10,
+          status: r.status,
+          itemsWithoutData: r.unknown,
+        }))
+      : [],
+    nutrientNote: "Sugar is total sugars from labels, compared to the UK free-sugars limit, so it reads high. Vitamin D: UK advice is a 10 µg daily supplement.",
     foodsToday: entries.map((e) => ({
+      supplement: e.food.source === "supplement" || undefined,
       name: e.food.name,
       amount: describeAmount(e.food, e.amount, e.unit),
       calories: Math.round(e.calories || 0),

@@ -1512,3 +1512,225 @@ h3 {
 .chat-note {
   margin-top: 10px;
 }
+
+/* Nutrients: every UK target. Amber below the minimum, green met, red over
+   the limit, gray unknown. */
+.nutrients h2 {
+  font-size: 22px;
+  margin: 0 0 6px;
+}
+.nutrient-summary {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.nutrient-summary li {
+  position: relative;
+  font-size: 17px;
+  line-height: 1.45;
+  padding: 6px 0 6px 24px;
+}
+.nutrient-summary li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 13px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--paper-line);
+}
+.nutrient-summary li.over::before {
+  background: var(--beet);
+}
+.nutrient-summary li.below::before {
+  background: var(--carrot);
+}
+.nutrient-summary li.met::before {
+  background: var(--leaf);
+}
+.vitd-note {
+  background: var(--paper-2);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 8px 0;
+}
+.vitd-note p {
+  margin: 0 0 10px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.vitd-note p:last-child {
+  margin-bottom: 0;
+}
+.nutrients-toggle {
+  padding: 8px 0;
+}
+.nutrient-group h3 {
+  font-size: 18px;
+  margin: 14px 0 4px;
+}
+.nutrient-rows {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.nutrient-rows li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.nr-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 16px;
+}
+.nr-name {
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.nr-kind {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--ink-soft);
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  padding: 1px 7px;
+  margin-left: 6px;
+}
+.nr-info {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-soft);
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.nr-nums {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.nr-pct {
+  display: inline-block;
+  min-width: 3.2em;
+  text-align: right;
+  color: var(--ink-soft);
+  margin-left: 6px;
+}
+.nr-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--paper-2);
+  margin-top: 6px;
+  overflow: hidden;
+}
+.nr-track span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--paper-line);
+}
+.nutrient-rows li.below .nr-track span {
+  background: var(--carrot);
+}
+.nutrient-rows li.met .nr-track span {
+  background: var(--leaf);
+}
+.nutrient-rows li.over .nr-track span {
+  background: var(--beet);
+}
+.nutrient-rows li.soft-over .nr-track span {
+  background: var(--ink-soft);
+}
+.nutrient-rows li.unknown .nr-nums {
+  color: var(--ink-soft);
+}
+.nutrient-rows li.over .nr-nums {
+  color: var(--beet-ink);
+  font-weight: 700;
+}
+.nr-partial,
+.nr-infotext {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.nutrients-foot {
+  margin: 12px 0 0;
+}
+
+/* Supplements */
+.supp-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.supp-quick .btn.small-btn {
+  flex: none;
+}
+.supp-form .field input {
+  font-size: 19px;
+  padding: 10px 14px;
+}
+
+/* About these targets */
+.targets-page .back-link {
+  align-self: flex-start;
+  text-decoration: none;
+}
+.target-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.target-list li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.target-list li:first-child {
+  border-top: 0;
+}
+.target-list p {
+  margin: 4px 0;
+}
+.tl-value {
+  font-size: 17px;
+}
+
+/* Profile: checkbox row */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 400;
+  font-size: 18px;
+}
+.check-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--carrot);
+}
+.field p {
+  font-weight: 400;
+  margin: 2px 0 0;
+}
+.nutrients-foot a,
+.form-screen p.muted a,
+.target-list a {
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}

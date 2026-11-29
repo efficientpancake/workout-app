@@ -23,6 +23,9 @@ import { EFFORT, describeAmount, estimateBurn, totalsFor } from "../../lib/nutri
 import { coachTips } from "../../lib/coach";
 import { planItemFood, shiftDate, weekStart } from "../../lib/meals";
 import { dayStatus } from "../../lib/draft";
+import { targetValue } from "../../lib/targets";
+import Nutrients from "./Nutrients";
+import Supplements, { VITAMIN_D } from "./Supplements";
 
 // One day at a glance: calories left in big type, what's planned next, and
 // everything you logged.
@@ -109,6 +112,18 @@ export default function Today() {
     router.push("/food");
   };
 
+  const addSupplement = async (food) => {
+    try {
+      await addFood({ eaten_on: date, food, amount: 1, unit: "serving", ...totalsFor(food, 1, "serving") });
+      loadDay(date);
+      Promise.all([listFavorites(), recentFoods(50)])
+        .then(([fav, rec]) => setFoods([...fav, ...rec]))
+        .catch(() => {});
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
   if (!date || profile === undefined) return <main className="screen" />;
 
   const isToday = date === localDate();
@@ -116,6 +131,8 @@ export default function Today() {
     ? "Today"
     : new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
+  const meals = entries.filter((e) => e.food.source !== "supplement");
+  const supplements = entries.filter((e) => e.food.source === "supplement");
   const eaten = Math.round(sum(entries, "calories"));
   const target = profile?.calorie_target;
   const left = target ? target - eaten : null;
@@ -162,8 +179,8 @@ export default function Today() {
             <span>Target {target.toLocaleString()}</span>
           </p>
           <div className="macros">
-            <Bar className="macro" value={sum(entries, "protein")} goal={profile.protein_target} label="Protein" unit=" g" />
-            <Bar className="macro" value={sum(entries, "fiber")} goal={profile.fiber_target} label="Fiber" unit=" g" />
+            <Bar className="macro" value={sum(entries, "protein")} goal={targetValue(profile, "protein")} label="Protein" unit=" g" />
+            <Bar className="macro" value={sum(entries, "fiber")} goal={targetValue(profile, "fiber")} label="Fiber" unit=" g" />
           </div>
         </section>
       )}
@@ -233,11 +250,29 @@ export default function Today() {
         </Link>
       )}
 
+      {profile && (
+        <Nutrients
+          profile={profile}
+          entries={entries}
+          isToday={isToday}
+          vitaminDLogged={supplements.some((e) => e.food.name === VITAMIN_D.name)}
+          onLogVitaminD={() => addSupplement(VITAMIN_D)}
+        />
+      )}
+
+      <Supplements
+        items={supplements}
+        recent={foods.filter((f) => f.food.source === "supplement")}
+        isToday={isToday}
+        onAdd={addSupplement}
+        onRemove={remove}
+      />
+
       <h2 className="list-title">Eaten {isToday ? "today" : "this day"}</h2>
-      {entries.length > 0 ? (
+      {meals.length > 0 ? (
         <div className="card">
           <ul className="entry-list">
-            {entries.map((e) => (
+            {meals.map((e) => (
               <li key={e.id}>
                 <div>
                   <span className="fl-name">{e.food.name}</span>
@@ -253,8 +288,8 @@ export default function Today() {
             ))}
           </ul>
           <p className="muted small">
-            Carbs {Math.round(sum(entries, "carbs"))} g · Sugar {Math.round(sum(entries, "sugar"))} g · Fat{" "}
-            {Math.round(sum(entries, "fat"))} g
+            Carbs {Math.round(sum(meals, "carbs"))} g · Sugar {Math.round(sum(meals, "sugar"))} g · Fat{" "}
+            {Math.round(sum(meals, "fat"))} g
           </p>
         </div>
       ) : (
