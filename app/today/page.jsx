@@ -267,6 +267,34 @@ export default function Today() {
         onError={setError}
       />
 
+      <h2 className="list-title">Eaten {isToday ? "today" : "this day"}</h2>
+      {meals.length > 0 ? (
+        <div className="card">
+          <ul className="entry-list">
+            {meals.map((e) => (
+              <li key={e.id}>
+                <button className="entry-main" onClick={() => setEditing(e)} aria-label={`Edit ${e.food.name}`}>
+                  <span className="fl-name">{e.food.name}</span>
+                  <span className="muted small">{describeAmount(e.food, e.amount, e.unit)}</span>
+                </button>
+                <div className="entry-right">
+                  <span>{Math.round(e.calories || 0)}</span>
+                  <button className="edit-btn" onClick={() => setEditing(e)} aria-label={`Edit ${e.food.name}`}>
+                    Edit
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">
+            Carbs {Math.round(sum(meals, "carbs"))} g · Sugar {Math.round(sum(meals, "sugar"))} g · Fat{" "}
+            {Math.round(sum(meals, "fat"))} g
+          </p>
+        </div>
+      ) : (
+        <p className="muted">Nothing logged {isToday ? "yet today" : "this day"}.</p>
+      )}
+
       {profile && (
         <section className="card coach">
           <h2>Coach</h2>
@@ -311,34 +339,6 @@ export default function Today() {
         onAdd={addSupplement}
         onRemove={remove}
       />
-
-      <h2 className="list-title">Eaten {isToday ? "today" : "this day"}</h2>
-      {meals.length > 0 ? (
-        <div className="card">
-          <ul className="entry-list">
-            {meals.map((e) => (
-              <li key={e.id}>
-                <button className="entry-main" onClick={() => setEditing(e)} aria-label={`Edit ${e.food.name}`}>
-                  <span className="fl-name">{e.food.name}</span>
-                  <span className="muted small">{describeAmount(e.food, e.amount, e.unit)}</span>
-                </button>
-                <div className="entry-right">
-                  <span>{Math.round(e.calories || 0)}</span>
-                  <button className="edit-btn" onClick={() => setEditing(e)} aria-label={`Edit ${e.food.name}`}>
-                    Edit
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className="muted small">
-            Carbs {Math.round(sum(meals, "carbs"))} g · Sugar {Math.round(sum(meals, "sugar"))} g · Fat{" "}
-            {Math.round(sum(meals, "fat"))} g
-          </p>
-        </div>
-      ) : (
-        <p className="muted">Nothing logged {isToday ? "yet today" : "this day"}.</p>
-      )}
 
       {profile && (
         <Link className="link-btn plain" href="/profile">
