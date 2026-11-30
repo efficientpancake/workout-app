@@ -15,6 +15,7 @@ export default function FoodPicker({
   subtitle,
   onSave,
   onCancel,
+  cancelLabel = "Back",
   extraLists = [],
   excludeMeals = false,
   addLabel = "Add",
@@ -196,7 +197,7 @@ export default function FoodPicker({
     <>
       {onCancel && (
         <div className="run-head">
-          <button className="link-btn plain-left" onClick={onCancel}>Back</button>
+          <button className="link-btn plain-left" onClick={onCancel}>{cancelLabel}</button>
         </div>
       )}
       <h1 className="run-title">{title}</h1>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import FoodPicker from "./FoodPicker";
 import { addFood, listMeals, localDate } from "../../lib/db";
 import { mealToFood } from "../../lib/meals";
@@ -11,6 +12,7 @@ export default function Food() {
   const [date, setDate] = useState(null);
   const [meals, setMeals] = useState([]);
   const [initialPick, setInitialPick] = useState(null);
+  const router = useRouter();
 
   useEffect(() => {
     setDate(new URLSearchParams(window.location.search).get("date") || localDate());
@@ -52,6 +54,8 @@ export default function Food() {
             <input type="date" value={date} max={localDate()} onChange={(e) => changeDay(e.target.value)} aria-label="Change the day" />
           </label>
         }
+        onCancel={() => router.push(isToday ? "/today" : `/today?date=${date}`)}
+        cancelLabel={`‹ Cancel`}
         extraLists={mealList}
         initialPick={initialPick}
         onSave={({ food, amount, unit, totals }) => addFood({ eaten_on: date, food, amount, unit, ...totals })}
