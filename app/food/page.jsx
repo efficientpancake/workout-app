@@ -32,6 +32,12 @@ export default function Food() {
     ? "today"
     : new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
+  const changeDay = (d) => {
+    if (!d) return;
+    setDate(d);
+    window.history.replaceState(null, "", d === localDate() ? "/food" : `/food?date=${d}`);
+  };
+
   const mealList = meals.length
     ? [{ title: "Your meals", items: meals.map((m) => ({ food: mealToFood(m), amount: 1, unit: "serving" })) }]
     : [];
@@ -40,7 +46,12 @@ export default function Food() {
     <main className="screen form-screen">
       <FoodPicker
         title="Add food"
-        subtitle={`Adding to ${dayLabel}`}
+        subtitle={
+          <label className="day-pick">
+            <span>Adding to {dayLabel}</span>
+            <input type="date" value={date} max={localDate()} onChange={(e) => changeDay(e.target.value)} aria-label="Change the day" />
+          </label>
+        }
         extraLists={mealList}
         initialPick={initialPick}
         onSave={({ food, amount, unit, totals }) => addFood({ eaten_on: date, food, amount, unit, ...totals })}

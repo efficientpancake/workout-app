@@ -17,15 +17,17 @@ import {
   listPlan,
   localDate,
   recentFoods,
+  updateFood,
   updatePlanItem,
 } from "../../lib/db";
-import { EFFORT, describeAmount, estimateBurn, totalsFor } from "../../lib/nutrition";
+import { EFFORT, describeAmount, estimateBurn, stepsBurn, stepsMinutes, totalsFor } from "../../lib/nutrition";
 import { coachTips } from "../../lib/coach";
 import { planItemFood, shiftDate, weekStart } from "../../lib/meals";
 import { dayStatus } from "../../lib/draft";
 import { targetValue } from "../../lib/targets";
 import Nutrients from "./Nutrients";
 import Supplements, { VITAMIN_D } from "./Supplements";
+import EditEntry from "./EditEntry";
 
 // One day at a glance: calories left in big type, what's planned next, and
 // everything you logged.
@@ -43,6 +45,7 @@ export default function Today() {
   const [moves, setMoves] = useState([]);
   const [week, setWeek] = useState([]);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -92,6 +95,25 @@ export default function Today() {
     }
   };
 
+  const saveEdit = async (patch) => {
+    await updateFood(editing.id, patch);
+    setEditing(null);
+    loadDay(date);
+    window.scrollTo({ top: 0 });
+  };
+
+  const removeEditing = async () => {
+    const entry = editing;
+    if (!window.confirm(`Remove ${entry.food.name}?`)) return;
+    try {
+      await deleteFood(entry.id);
+      setEditing(null);
+      loadDay(date);
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
   const logPlanned = async (item, food) => {
     setBusy(true);
     try {
@@ -126,6 +148,20 @@ export default function Today() {
 
   if (!date || profile === undefined) return <main className="screen" />;
 
+  if (editing) {
+    return (
+      <main className="screen form-screen">
+        <EditEntry
+          key={editing.id}
+          entry={editing}
+          onSave={saveEdit}
+          onRemove={removeEditing}
+          onCancel={() => setEditing(null)}
+        />
+      </main>
+    );
+  }
+
   const isToday = date === localDate();
   const label = isToday
     ? "Today"
@@ -134,9 +170,12 @@ export default function Today() {
   const meals = entries.filter((e) => e.food.source !== "supplement");
   const supplements = entries.filter((e) => e.food.source === "supplement");
   const eaten = Math.round(sum(entries, "calories"));
+  // Exercise earns calories back: what counts is eaten minus burned.
+  const burned = Math.round(sum(moves, "calories"));
+  const net = eaten - burned;
   const target = profile?.calorie_target;
-  const left = target ? target - eaten : null;
-  const status = target ? dayStatus(eaten, target) : "under";
+  const left = target ? target - net : null;
+  const status = target ? dayStatus(net, target) : "under";
 
   const next = planned
     .filter((p) => !p.logged)
@@ -171,13 +210,18 @@ export default function Today() {
             {Math.abs(left).toLocaleString()}
             <span className="unit">cal</span>
           </p>
-          <div className="day-bar" role="img" aria-label={`${eaten} of ${target} calories eaten`}>
-            <span className={status} style={{ width: `${Math.min(100, (eaten / target) * 100)}%` }} />
+          <div className="day-bar" role="img" aria-label={`${net} of ${target} calories used`}>
+            <span className={status} style={{ width: `${Math.max(0, Math.min(100, (net / target) * 100))}%` }} />
           </div>
           <p className="left-meta">
             <span>{eaten.toLocaleString()} eaten</span>
             <span>Target {target.toLocaleString()}</span>
           </p>
+          {burned > 0 && (
+            <p className="left-net">
+              − {burned.toLocaleString()} exercise = <strong>{net.toLocaleString()} net</strong>
+            </p>
+          )}
           <div className="macros">
             <Bar className="macro" value={sum(entries, "protein")} goal={targetValue(profile, "protein")} label="Protein" unit=" g" />
             <Bar className="macro" value={sum(entries, "fiber")} goal={targetValue(profile, "fiber")} label="Fiber" unit=" g" />
@@ -210,7 +254,7 @@ export default function Today() {
       )}
 
       <Link className="btn go big link-as-btn" href={isToday ? "/food" : `/food?date=${date}`}>
-        Add food
+        {isToday ? "Add food" : `Add food to ${label}`}
       </Link>
 
       <Exercise
@@ -227,7 +271,7 @@ export default function Today() {
         <section className="card coach">
           <h2>Coach</h2>
           <ul>
-            {coachTips({ profile, entries, byDay, foods, date, isToday }).map((t, i) => (
+            {coachTips({ profile, entries, byDay, foods, date, isToday, burned }).map((t, i) => (
               <li key={i} className={t.kind}>
                 {t.text}
                 {t.picks?.map((p) => (
@@ -274,14 +318,14 @@ export default function Today() {
           <ul className="entry-list">
             {meals.map((e) => (
               <li key={e.id}>
-                <div>
+                <button className="entry-main" onClick={() => setEditing(e)} aria-label={`Edit ${e.food.name}`}>
                   <span className="fl-name">{e.food.name}</span>
                   <span className="muted small">{describeAmount(e.food, e.amount, e.unit)}</span>
-                </div>
+                </button>
                 <div className="entry-right">
                   <span>{Math.round(e.calories || 0)}</span>
-                  <button className="remove" onClick={() => remove(e)} aria-label={`Remove ${e.food.name}`}>
-                    Remove
+                  <button className="edit-btn" onClick={() => setEditing(e)} aria-label={`Edit ${e.food.name}`}>
+                    Edit
                   </button>
                 </div>
               </li>
@@ -318,29 +362,40 @@ function duration(mins) {
 // What you did this day: workouts save themselves, anything else you add.
 function Exercise({ date, isToday, moves, week, weight, onChange, onError }) {
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ name: "", minutes: "", effort: "moderate" });
+  const blank = { by: "minutes", name: "", minutes: "", steps: "", effort: "moderate", calories: "" };
+  const [form, setForm] = useState(blank);
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const digits = (k) => (e) => set(k, e.target.value.replace(/\D/g, ""));
 
   const mins = moves.reduce((a, m) => a + (Number(m.minutes) || 0), 0);
   const burn = moves.reduce((a, m) => a + (Number(m.calories) || 0), 0);
   const weekMins = week.reduce((a, m) => a + (Number(m.minutes) || 0), 0);
 
+  // The app's estimate, unless you type in your own number.
+  const steps = Number(form.steps);
+  const minutes = form.by === "steps" ? stepsMinutes(steps) : Number(form.minutes);
+  const estimate =
+    form.by === "steps"
+      ? stepsBurn(steps, weight)
+      : estimateBurn(minutes, weight, EFFORT.find((x) => x.id === form.effort)?.met);
+  const calories = form.calories !== "" ? Number(form.calories) : estimate;
+  const name = form.name.trim() || (form.by === "steps" && steps ? `Walked ${steps.toLocaleString()} steps` : "");
+  const ready = name && (form.by === "steps" ? steps > 0 : minutes > 0);
+
   const save = async (e) => {
     e.preventDefault();
-    const minutes = Number(form.minutes);
-    if (!form.name.trim() || !minutes) return;
+    if (!ready) return;
     setSaving(true);
     try {
-      const met = EFFORT.find((x) => x.id === form.effort)?.met;
       await addActivity({
         done_on: date,
-        name: form.name.trim(),
-        minutes,
-        calories: estimateBurn(minutes, weight, met),
+        name,
+        minutes: form.by === "steps" ? null : minutes,
+        calories: calories || null,
         source: "manual",
       });
-      setForm({ name: "", minutes: "", effort: "moderate" });
+      setForm(blank);
       setAdding(false);
       onChange();
     } catch (err) {
@@ -373,8 +428,12 @@ function Exercise({ date, isToday, moves, week, weight, onChange, onError }) {
       {moves.length > 0 ? (
         <>
           <p className="exercise-total">
-            {duration(mins)}
-            {burn > 0 && <span className="muted"> · about {burn.toLocaleString()} cal burned</span>}
+            {mins > 0 && duration(mins)}
+            {burn > 0 && (
+              <span className="muted">
+                {mins > 0 ? " · " : ""}about {burn.toLocaleString()} cal burned, added back to your day
+              </span>
+            )}
           </p>
           <ul className="entry-list">
             {moves.map((m) => (
@@ -382,8 +441,9 @@ function Exercise({ date, isToday, moves, week, weight, onChange, onError }) {
                 <div>
                   <span className="fl-name">{m.name}</span>
                   <span className="muted small">
-                    {duration(m.minutes || 0)}
-                    {m.calories ? ` · about ${Math.round(m.calories)} cal` : ""}
+                    {[m.minutes ? duration(m.minutes) : null, m.calories ? `about ${Math.round(m.calories)} cal` : null]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 </div>
                 <button className="remove" onClick={() => remove(m)} aria-label={`Remove ${m.name}`}>
@@ -396,38 +456,69 @@ function Exercise({ date, isToday, moves, week, weight, onChange, onError }) {
       ) : (
         !adding && (
           <p className="muted">
-            Nothing {isToday ? "yet today" : "this day"}. Finish a workout and it shows up here.
+            Nothing {isToday ? "yet today" : "this day"}. Finish a workout and it shows up here, or add steps or anything else.
           </p>
         )
       )}
 
       {adding && (
         <form onSubmit={save}>
+          <div className="field">
+            <span>Count it by</span>
+            <div className="seg">
+              <button type="button" className={form.by === "minutes" ? "on" : ""} onClick={() => set("by", "minutes")}>
+                Minutes
+              </button>
+              <button type="button" className={form.by === "steps" ? "on" : ""} onClick={() => set("by", "steps")}>
+                Steps
+              </button>
+            </div>
+          </div>
+          {form.by === "steps" ? (
+            <label className="field">
+              <span>How many steps?</span>
+              <input inputMode="numeric" value={form.steps} onChange={digits("steps")} placeholder="e.g. 5000" autoFocus />
+            </label>
+          ) : (
+            <>
+              <label className="field">
+                <span>What did you do?</span>
+                <input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Yoga" autoFocus />
+              </label>
+              <label className="field">
+                <span>Minutes</span>
+                <input inputMode="numeric" value={form.minutes} onChange={digits("minutes")} placeholder="e.g. 30" />
+              </label>
+              <label className="field">
+                <span>How hard</span>
+                <select value={form.effort} onChange={(e) => set("effort", e.target.value)}>
+                  {EFFORT.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
           <label className="field">
-            <span>What did you do?</span>
-            <input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Walk" autoFocus />
-          </label>
-          <label className="field">
-            <span>Minutes</span>
+            <span>Calories burned</span>
             <input
               inputMode="numeric"
-              value={form.minutes}
-              onChange={(e) => set("minutes", e.target.value.replace(/\D/g, ""))}
-              placeholder="e.g. 30"
+              value={form.calories}
+              onChange={digits("calories")}
+              placeholder={estimate ? `About ${estimate}` : ""}
             />
-          </label>
-          <label className="field">
-            <span>How hard</span>
-            <select value={form.effort} onChange={(e) => set("effort", e.target.value)}>
-              {EFFORT.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.label}
-                </option>
-              ))}
-            </select>
+            <p className="muted small">
+              {estimate
+                ? `The app estimates about ${estimate} calories. If your watch or the machine shows a number, type it here instead.`
+                : weight
+                  ? "Fill in the boxes above for an estimate, or type your own number."
+                  : "Add your weight under Your goals for an estimate, or type your own number."}
+            </p>
           </label>
           <div className="next-actions">
-            <button className="btn go" disabled={saving || !form.name.trim() || !Number(form.minutes)}>
+            <button className="btn go" disabled={saving || !ready}>
               {saving ? "Saving..." : "Save"}
             </button>
             <button type="button" className="link-btn plain-left" onClick={() => setAdding(false)}>
@@ -439,7 +530,8 @@ function Exercise({ date, isToday, moves, week, weight, onChange, onError }) {
 
       {week.length > 0 && (
         <p className="muted small exercise-week">
-          This week: {week.length} {week.length === 1 ? "session" : "sessions"}, {duration(weekMins)}
+          This week: {week.length} {week.length === 1 ? "session" : "sessions"}
+          {weekMins > 0 && `, ${duration(weekMins)}`}
         </p>
       )}
     </section>

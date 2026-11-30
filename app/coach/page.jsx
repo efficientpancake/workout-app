@@ -39,6 +39,7 @@ function saveChat(date, messages) {
 // Everything the coach knows, built fresh for each message.
 function buildContext({ profile, entries, byDay, moves, meals, date }) {
   const eaten = Math.round(sum(entries, "calories"));
+  const burned = Math.round(sum(moves, "calories"));
   const target = profile?.calorie_target ?? null;
   const last7 = [];
   for (let i = 1; i <= 7; i++) {
@@ -61,7 +62,8 @@ function buildContext({ profile, entries, byDay, moves, meals, date }) {
       fat_g: r1(sum(entries, "fat")),
       fiber_g: r1(sum(entries, "fiber")),
     },
-    caloriesLeft: target != null ? target - eaten : null,
+    caloriesBurnedToday: burned,
+    caloriesLeft: target != null ? target - eaten + burned : null,
     // UK daily targets (minimums to reach, maximums to stay under). amount
     // null means today's foods have no data for it, not zero.
     nutrientTargetsUK: profile
@@ -87,7 +89,7 @@ function buildContext({ profile, entries, byDay, moves, meals, date }) {
       fiber_g: r1(e.fiber),
     })),
     exerciseToday: moves.map((m) => ({ name: m.name, minutes: m.minutes, caloriesBurnedEstimate: m.calories || null })),
-    exerciseNote: "Calories burned are informational. Her calorie target already includes her activity level, so burned calories are not added back.",
+    exerciseNote: "Calories burned from exercise are added back: caloriesLeft = target - eaten + burned. Burn numbers are estimates.",
     last7DaysCalories: last7,
     savedMeals: meals.map((m) => {
       const p = mealTotals(m).perServing;

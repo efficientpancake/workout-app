@@ -210,6 +210,9 @@ export default function Profile() {
               <option key={a.id} value={a.id}>{a.label}</option>
             ))}
           </select>
+          <p className="muted small">
+            Exercise you log on Today is added back to your calories. Picking "Mostly sitting" here keeps it from counting twice.
+          </p>
         </label>
 
         <div className="field">

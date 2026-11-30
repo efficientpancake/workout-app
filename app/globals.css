@@ -1734,3 +1734,73 @@ h3 {
   font-weight: 700;
   text-underline-offset: 3px;
 }
+
+/* ---- Editing a logged food ---- */
+.entry-list .entry-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.edit-btn {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  background: none;
+  border: 1.5px solid var(--line);
+  color: var(--ink);
+  border-radius: 9px;
+  padding: 7px 11px;
+  cursor: pointer;
+}
+
+.edit-entry .field > .amount-row {
+  margin-top: 8px;
+}
+
+.label-fix h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+.edit-actions {
+  justify-content: space-between;
+}
+
+/* ---- Pick the day on the Food tab ---- */
+.day-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.day-pick input[type="date"] {
+  font: inherit;
+  font-size: 16px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper, #fff);
+  color: var(--ink);
+}
+
+.left-net {
+  font-size: 16px;
+  color: var(--chalk-soft);
+  margin: 4px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.left-net strong {
+  color: var(--chalk, inherit);
+}
