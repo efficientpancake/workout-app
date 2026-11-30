@@ -20,7 +20,7 @@ import {
   updateFood,
   updatePlanItem,
 } from "../../lib/db";
-import { EFFORT, describeAmount, estimateBurn, stepsBurn, stepsMinutes, totalsFor } from "../../lib/nutrition";
+import { EFFORT, PACES, describeAmount, estimateBurn, stepsBurn, totalsFor } from "../../lib/nutrition";
 import { coachTips } from "../../lib/coach";
 import { planItemFood, shiftDate, weekStart } from "../../lib/meals";
 import { dayStatus } from "../../lib/draft";
@@ -205,7 +205,12 @@ export default function Today() {
         </div>
       ) : (
         <section className="left-board" aria-label="Calories">
-          <p className="left-label">{left >= 0 ? "Calories left" : "Calories over"}</p>
+          <div className="left-head">
+            <p className="left-label">{left >= 0 ? "Calories left" : "Calories over"}</p>
+            <Link className="goals-link" href="/profile">
+              Your goals ›
+            </Link>
+          </div>
           <p className={`left-number ${left < 0 ? "over" : ""}`}>
             {Math.abs(left).toLocaleString()}
             <span className="unit">cal</span>
@@ -263,6 +268,7 @@ export default function Today() {
         moves={moves}
         week={week}
         weight={profile?.weight_kg}
+        height={profile?.height_cm}
         onChange={() => loadMoves(date)}
         onError={setError}
       />
@@ -342,7 +348,7 @@ export default function Today() {
 
       {profile && (
         <Link className="link-btn plain" href="/profile">
-          Edit your target
+          Your goals: weight, height, age and targets
         </Link>
       )}
       {error && <p className="error">{error}</p>}
@@ -360,9 +366,9 @@ function duration(mins) {
 }
 
 // What you did this day: workouts save themselves, anything else you add.
-function Exercise({ date, isToday, moves, week, weight, onChange, onError }) {
+function Exercise({ date, isToday, moves, week, weight, height, onChange, onError }) {
   const [adding, setAdding] = useState(false);
-  const blank = { by: "minutes", name: "", minutes: "", steps: "", effort: "moderate", calories: "" };
+  const blank = { by: "minutes", name: "", minutes: "", steps: "", pace: "average", effort: "moderate", calories: "" };
   const [form, setForm] = useState(blank);
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -374,10 +380,10 @@ function Exercise({ date, isToday, moves, week, weight, onChange, onError }) {
 
   // The app's estimate, unless you type in your own number.
   const steps = Number(form.steps);
-  const minutes = form.by === "steps" ? stepsMinutes(steps) : Number(form.minutes);
+  const minutes = Number(form.minutes);
   const estimate =
     form.by === "steps"
-      ? stepsBurn(steps, weight)
+      ? stepsBurn(steps, weight, height, form.pace)
       : estimateBurn(minutes, weight, EFFORT.find((x) => x.id === form.effort)?.met);
   const calories = form.calories !== "" ? Number(form.calories) : estimate;
   const name = form.name.trim() || (form.by === "steps" && steps ? `Walked ${steps.toLocaleString()} steps` : "");
@@ -475,10 +481,22 @@ function Exercise({ date, isToday, moves, week, weight, onChange, onError }) {
             </div>
           </div>
           {form.by === "steps" ? (
-            <label className="field">
-              <span>How many steps?</span>
-              <input inputMode="numeric" value={form.steps} onChange={digits("steps")} placeholder="e.g. 5000" autoFocus />
-            </label>
+            <>
+              <label className="field">
+                <span>How many steps?</span>
+                <input inputMode="numeric" value={form.steps} onChange={digits("steps")} placeholder="e.g. 5000" autoFocus />
+              </label>
+              <div className="field">
+                <span>Pace</span>
+                <div className="seg">
+                  {PACES.map((p) => (
+                    <button type="button" key={p.id} className={form.pace === p.id ? "on" : ""} onClick={() => set("pace", p.id)}>
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
           ) : (
             <>
               <label className="field">
@@ -511,7 +529,9 @@ function Exercise({ date, isToday, moves, week, weight, onChange, onError }) {
             />
             <p className="muted small">
               {estimate
-                ? `The app estimates about ${estimate} calories. If your watch or the machine shows a number, type it here instead.`
+                ? `The app estimates about ${estimate} extra calories, on top of what you'd burn sitting still.${
+                    form.by === "steps" && !height ? " Add your height under Your goals to make it more accurate." : ""
+                  } If your watch shows active calories, type that number here instead.`
                 : weight
                   ? "Fill in the boxes above for an estimate, or type your own number."
                   : "Add your weight under Your goals for an estimate, or type your own number."}

@@ -1804,3 +1804,18 @@ h3 {
 .left-net strong {
   color: var(--chalk, inherit);
 }
+
+.left-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.goals-link {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--chalk);
+  text-decoration: none;
+  padding: 6px 0;
+}
