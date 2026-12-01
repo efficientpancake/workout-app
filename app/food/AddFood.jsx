@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { NUTRIENTS, describeAmount, servingWord, totalsFor } from "../../lib/nutrition";
+import { NUTRIENTS, describeAmount, nutrientsFor, servingWord, totalsFor } from "../../lib/nutrition";
 
 const hostOf = (url) => {
   try {
@@ -15,9 +15,14 @@ const hostOf = (url) => {
 export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel = "Add" }) {
   const [amount, setAmount] = useState(String(initial.amount));
   const [unit, setUnit] = useState(initial.unit);
+  const [name, setName] = useState(food.name === "Unnamed food" ? "" : food.name);
+  const fromPhoto = food.source === "photo";
   const canUseGrams = food.basis === "per100g";
   const totals = totalsFor(food, amount, unit);
-  const valid = Number(amount) > 0;
+  // Saturated fat isn't one of the saved totals, so work it out for the screen.
+  const satFat = nutrientsFor(food, amount, unit).satFat;
+  const shown = { ...totals, satFat: satFat == null ? null : Math.round(satFat * 10) / 10 };
+  const valid = Number(amount) > 0 && (!fromPhoto || name.trim());
   // "Cups" instead of "Servings" when one serving is 1 cup.
   const word = servingWord(food);
   const servingsLabel = word ? word[0].toUpperCase() + word.slice(1) : "Servings";
@@ -31,7 +36,17 @@ export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel
 
   return (
     <div className="add-food">
-      <h2 className="food-name">{food.name}</h2>
+      {fromPhoto ? (
+        <>
+          <label className="field">
+            <span>Food name</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Protein bar" />
+          </label>
+          <p className="muted small">Read from your photo. Check the numbers against the label before you add it.</p>
+        </>
+      ) : (
+        <h2 className="food-name">{food.name}</h2>
+      )}
       {food.brand && <p className="muted">{food.brand}</p>}
       {food.servingLabel && !word && <p className="muted small">Serving: {food.servingLabel}</p>}
       {food.source === "web" && (
@@ -84,7 +99,7 @@ export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel
           {NUTRIENTS.map((n) => (
             <div key={n.key}>
               <span className="muted">{n.label}</span>
-              <span>{totals[n.key] == null ? "–" : `${totals[n.key]} ${n.unit}`}</span>
+              <span>{shown[n.key] == null ? "–" : `${shown[n.key]} ${n.unit}`}</span>
             </div>
           ))}
         </div>
@@ -93,7 +108,9 @@ export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel
       <button
         className="btn go big"
         disabled={!valid || busy}
-        onClick={() => onAdd({ amount: Number(amount), unit, totals, label: describeAmount(food, amount, unit) })}
+        onClick={() =>
+          onAdd({ amount: Number(amount), unit, totals, label: describeAmount(food, amount, unit), name: fromPhoto ? name.trim() : undefined })
+        }
       >
         {busy ? "Adding..." : addLabel}
       </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { NUTRIENTS, servingWord, totalsFor } from "../../lib/nutrition";
+import { NUTRIENTS, nutrientsFor, servingWord, totalsFor } from "../../lib/nutrition";
 import { localDate } from "../../lib/db";
 
 // Fix a logged food: how much, which day, its name, or the label numbers.
@@ -34,6 +34,8 @@ export default function EditEntry({ entry, onSave, onRemove, onCancel }) {
   for (const [k, v] of Object.entries(label)) nutrients[k] = v === "" ? null : Number(v);
   const food = { ...original, name: name.trim() || original.name, nutrients };
   const totals = totalsFor(food, amount, unit);
+  const satFat = nutrientsFor(food, amount, unit).satFat;
+  const shown = { ...totals, satFat: satFat == null ? null : Math.round(satFat * 10) / 10 };
   const valid = Number(amount) > 0 && day && name.trim();
 
   const switchUnit = (u) => {
@@ -95,10 +97,10 @@ export default function EditEntry({ entry, onSave, onRemove, onCancel }) {
       <div className="card">
         <p className="big-number">{totals.calories ?? "?"} calories</p>
         <div className="nutrient-grid">
-          {NUTRIENTS.filter((n) => n.key in totals).map((n) => (
+          {NUTRIENTS.map((n) => (
             <div key={n.key}>
               <span className="muted">{n.label}</span>
-              <span>{totals[n.key] == null ? "–" : `${totals[n.key]} ${n.unit}`}</span>
+              <span>{shown[n.key] == null ? "–" : `${shown[n.key]} ${n.unit}`}</span>
             </div>
           ))}
         </div>

@@ -1819,3 +1819,12 @@ h3 {
   text-decoration: none;
   padding: 6px 0;
 }
+
+/* ---- Photo of the label ---- */
+.photo-btn {
+  margin-top: 8px;
+}
+
+.photo-note {
+  margin: 8px 0 0;
+}
