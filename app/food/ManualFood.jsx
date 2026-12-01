@@ -5,7 +5,7 @@ import { NUTRIENTS } from "../../lib/nutrition";
 
 // Type in a food yourself: a name, calories, and anything else you know.
 // Saved per serving, so next time it's in your recent foods.
-export default function ManualFood({ barcode, onDone, onCancel }) {
+export default function ManualFood({ barcode, onDone, onCancel, photo = null }) {
   const [name, setName] = useState("");
   const [values, setValues] = useState({ kcal: "" });
   const set = (k, v) => setValues((s) => ({ ...s, [k]: v.replace(/[^\d.]/g, "") }));
@@ -37,7 +37,8 @@ export default function ManualFood({ barcode, onDone, onCancel }) {
   return (
     <form className="add-food" onSubmit={submit}>
       <h2 className="food-name">Add it yourself</h2>
-      <p className="muted small">For one serving. Only the name and calories are needed.</p>
+      {photo}
+      <p className="muted small">Or type it in, for one serving. Only the name and calories are needed.</p>
       <label className="field">
         <span>Food</span>
         <input value={name} placeholder="e.g. Chicken salad from work" onChange={(e) => setName(e.target.value)} required />

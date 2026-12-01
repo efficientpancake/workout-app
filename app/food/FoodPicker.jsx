@@ -1,16 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Scanner from "./Scanner";
 import AddFood from "./AddFood";
 import ManualFood from "./ManualFood";
+import PhotoLabel from "./PhotoLabel";
 import { addFavorite, foodKey, listFavorites, recentFoods, removeFavorite } from "../../lib/db";
 import {
   defaultAmount,
   describeAmount,
   lookupBarcode,
   lookupOnline,
-  readLabelPhotos,
   searchFoods,
   servingWord,
   totalsFor,
@@ -43,8 +43,7 @@ export default function FoodPicker({
   const [added, setAdded] = useState("");
   const [looking, setLooking] = useState(false);
   const [scanName, setScanName] = useState(null); // name the barcode had, without nutrition
-  const [reading, setReading] = useState(false);
-  const photoInput = useRef(null);
+  const [pickCount, setPickCount] = useState(0);
 
   const keep = (list) => (excludeMeals ? list.filter((it) => it.food.source !== "meal") : list);
 
@@ -70,33 +69,6 @@ export default function FoodPicker({
     }
   };
 
-  // Photo of the label: Claude reads the numbers, you check them.
-  const readPhoto = async (files) => {
-    if (!files?.length) return;
-    setReading(true);
-    setAdded("");
-    setStatus("Reading the label. This takes about 10 seconds...");
-    try {
-      const r = await readLabelPhotos(files, { name: scanName || query.trim() || "", barcode: manualBarcode });
-      if (r.found) pick(r.food);
-      else setStatus("Couldn't read a nutrition label in that photo. Try again closer up, with the label flat and in good light.");
-    } catch (err) {
-      setStatus(err.message);
-    }
-    setReading(false);
-    if (photoInput.current) photoInput.current.value = "";
-  };
-
-  const photoButton = (className) => (
-    <button
-      className={className}
-      disabled={reading}
-      onClick={() => photoInput.current?.click()}
-    >
-      {reading ? "Reading the label..." : "Take a photo of the label"}
-    </button>
-  );
-
   const doSave = async (food, amount, unit) => {
     await onSave({ food, amount, unit, totals: totalsFor(food, amount, unit) });
     setAdded(`Added ${food.name}, ${describeAmount(food, amount, unit)}.`);
@@ -115,6 +87,8 @@ export default function FoodPicker({
 
   const pick = (food, initial = defaultAmount(food)) => {
     setPicked({ food, initial });
+    setPickCount((n) => n + 1);
+    setAdded("");
     setView("add");
     setStatus("");
   };
@@ -208,7 +182,24 @@ export default function FoodPicker({
     return (
       <>
         <AddFood
+          key={pickCount}
           food={picked.food}
+          photo={
+            <PhotoLabel
+              label={picked.food.source === "photo" ? "Take the photo again" : "Numbers look wrong? Use a photo of the label"}
+              className="link-btn plain"
+              hint={picked.food.name === "Unnamed food" ? "" : picked.food.name}
+              barcode={picked.food.barcode}
+              onFood={(food) =>
+                pick({
+                  ...food,
+                  name: food.name && food.name !== "Unnamed food" ? food.name : picked.food.name,
+                  brand: food.brand || picked.food.brand,
+                  barcode: picked.food.barcode || food.barcode,
+                })
+              }
+            />
+          }
           initial={picked.initial}
           busy={busy}
           addLabel={addLabel}
@@ -227,6 +218,7 @@ export default function FoodPicker({
     return (
       <ManualFood
         barcode={manualBarcode}
+        photo={<PhotoLabel label="Fill it in from a photo of the label" hint={scanName || ""} barcode={manualBarcode} onFood={(food) => pick(food)} />}
         onDone={(food) => pick(food, { amount: 1, unit: "serving" })}
         onCancel={() => setView("list")}
       />
@@ -256,6 +248,17 @@ export default function FoodPicker({
         Scan a barcode
       </button>
 
+      <PhotoLabel
+        className={`btn big photo-btn ${manualBarcode ? "go" : ""}`}
+        hint={scanName || query.trim()}
+        barcode={manualBarcode}
+        onFood={(food) => pick(food)}
+      />
+      <p className="muted small photo-note">
+        Use the camera or a photo you already took. You can pick the label and the front of the pack together. You check the
+        numbers before anything is saved.
+      </p>
+
       <form className="row" onSubmit={search}>
         <input
           type="search"
@@ -267,16 +270,6 @@ export default function FoodPicker({
       </form>
 
       {status && <p className="muted">{status}</p>}
-
-      <input
-        ref={photoInput}
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        onChange={(e) => readPhoto(e.target.files)}
-      />
-      {(manualBarcode || reading) && photoButton("btn go big photo-btn")}
 
       {results && (
         <>
@@ -332,12 +325,6 @@ export default function FoodPicker({
       {!results && favorites.length === 0 && recent.length > 0 && (
         <p className="muted small">Tap the star on a food you have often to keep it at the top.</p>
       )}
-
-      {!manualBarcode && !reading && photoButton("btn big photo-btn")}
-      <p className="muted small photo-note">
-        Use the camera or a photo you already took. You can pick the label and the front of the pack together. You check the
-        numbers before anything is saved.
-      </p>
 
       <button className="link-btn plain" onClick={() => { setAdded(""); setView("manual"); }}>
         Can't find it? Add it yourself

@@ -12,7 +12,7 @@ const hostOf = (url) => {
 };
 
 // Pick how much you ate, see the totals, add it.
-export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel = "Add" }) {
+export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel = "Add", photo = null }) {
   const [amount, setAmount] = useState(String(initial.amount));
   const [unit, setUnit] = useState(initial.unit);
   const [name, setName] = useState(food.name === "Unnamed food" ? "" : food.name);
@@ -104,6 +104,8 @@ export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel
           ))}
         </div>
       </div>
+
+      {photo}
 
       <button
         className="btn go big"

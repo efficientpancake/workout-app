@@ -3,23 +3,28 @@
 import { useState } from "react";
 import { NUTRIENTS, nutrientsFor, servingWord, totalsFor } from "../../lib/nutrition";
 import { localDate } from "../../lib/db";
+import PhotoLabel from "../food/PhotoLabel";
+
+const labelValues = (nutrients) => {
+  const out = {};
+  for (const k of ["kcal", ...NUTRIENTS.map((n) => n.key)]) {
+    const v = nutrients?.[k];
+    out[k] = v == null ? "" : String(v);
+  }
+  return out;
+};
 
 // Fix a logged food: how much, which day, its name, or the label numbers.
 export default function EditEntry({ entry, onSave, onRemove, onCancel }) {
-  const original = entry.food;
+  // The food as logged, or as read from a new photo of its label.
+  const [original, setOriginal] = useState(entry.food);
   const [name, setName] = useState(original.name);
   const [day, setDay] = useState(entry.eaten_on);
   const [amount, setAmount] = useState(String(entry.amount));
   const [unit, setUnit] = useState(entry.unit);
   const [fixLabel, setFixLabel] = useState(false);
-  const [label, setLabel] = useState(() => {
-    const out = {};
-    for (const k of ["kcal", ...NUTRIENTS.map((n) => n.key)]) {
-      const v = original.nutrients?.[k];
-      out[k] = v == null ? "" : String(v);
-    }
-    return out;
-  });
+  const [label, setLabel] = useState(() => labelValues(entry.food.nutrients));
+  const [photoNote, setPhotoNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -43,6 +48,20 @@ export default function EditEntry({ entry, onSave, onRemove, onCancel }) {
     setUnit(u);
     if (u === "g") setAmount(String(original.servingGrams ? Math.round(original.servingGrams * (Number(amount) || 1)) : 100));
     else setAmount("1");
+  };
+
+  // New numbers from a photo. If the label counts differently (per 100 g vs
+  // per serving), the amount resets to 1 serving so it can't be misread.
+  const fromPhoto = (p) => {
+    const next = { ...original, basis: p.basis, servingGrams: p.servingGrams, servingLabel: p.servingLabel, nutrients: p.nutrients, source: "photo" };
+    if (p.basis !== original.basis || (unit === "g" && p.basis !== "per100g")) {
+      setUnit("serving");
+      setAmount("1");
+    }
+    setOriginal(next);
+    setLabel(labelValues(p.nutrients));
+    setFixLabel(true);
+    setPhotoNote("Numbers updated from your photo. Check them against the label, then save.");
   };
 
   const save = async () => {
@@ -134,6 +153,9 @@ export default function EditEntry({ entry, onSave, onRemove, onCancel }) {
           Fix the calories or nutrients
         </button>
       )}
+
+      <PhotoLabel label="Fill in the numbers from a photo of the label" className="btn big photo-btn" hint={name} onFood={fromPhoto} />
+      {photoNote && <p className="muted small">{photoNote}</p>}
 
       <button className="btn go big" disabled={!valid || busy} onClick={save}>
         {busy ? "Saving..." : "Save changes"}
