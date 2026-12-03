@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Scanner from "./Scanner";
 import AddFood from "./AddFood";
 import ManualFood from "./ManualFood";
 import PhotoLabel from "./PhotoLabel";
+import MealPhoto from "./MealPhoto";
 import { addFavorite, foodKey, listFavorites, recentFoods, removeFavorite } from "../../lib/db";
 import {
   defaultAmount,
@@ -44,6 +45,8 @@ export default function FoodPicker({
   const [looking, setLooking] = useState(false);
   const [scanName, setScanName] = useState(null); // name the barcode had, without nutrition
   const [pickCount, setPickCount] = useState(0);
+  const [mealFiles, setMealFiles] = useState(null);
+  const mealInput = useRef(null);
 
   const keep = (list) => (excludeMeals ? list.filter((it) => it.food.source !== "meal") : list);
 
@@ -214,6 +217,26 @@ export default function FoodPicker({
     );
   }
 
+  if (view === "meal" && mealFiles) {
+    return (
+      <MealPhoto
+        files={mealFiles}
+        onCancel={() => {
+          setMealFiles(null);
+          setView("list");
+        }}
+        onAdd={async (list) => {
+          for (const it of list) await onSave({ ...it, totals: totalsFor(it.food, it.amount, it.unit) });
+          setAdded(`Added ${list.map((it) => it.food.name).join(", ")}.`);
+          recentFoods().then((r) => setRecent(r.filter((x) => x.food.source !== "supplement"))).catch(() => {});
+          setMealFiles(null);
+          setView("list");
+          window.scrollTo({ top: 0 });
+        }}
+      />
+    );
+  }
+
   if (view === "manual") {
     return (
       <ManualFood
@@ -248,15 +271,36 @@ export default function FoodPicker({
         Scan a barcode
       </button>
 
-      <PhotoLabel
-        className={`btn big photo-btn ${manualBarcode ? "go" : ""}`}
-        hint={scanName || query.trim()}
-        barcode={manualBarcode}
-        onFood={(food) => pick(food)}
+      <input
+        ref={mealInput}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          if (e.target.files?.length) {
+            setMealFiles([...e.target.files]);
+            setAdded("");
+            setView("meal");
+          }
+          e.target.value = "";
+        }}
       />
+      <div className="photo-row">
+        <button className="btn big photo-btn" onClick={() => mealInput.current?.click()}>
+          Photo of your meal
+        </button>
+        <PhotoLabel
+          label="Photo of a label"
+          className={`btn big photo-btn ${manualBarcode ? "go" : ""}`}
+          hint={scanName || query.trim()}
+          barcode={manualBarcode}
+          onFood={(food) => pick(food)}
+        />
+      </div>
       <p className="muted small photo-note">
-        Use the camera or a photo you already took. You can pick the label and the front of the pack together. You check the
-        numbers before anything is saved.
+        Take a photo or pick one you already took. A meal photo gets you an estimate; a label photo gets you the exact numbers. You
+        check everything before it's saved.
       </p>
 
       <form className="row" onSubmit={search}>

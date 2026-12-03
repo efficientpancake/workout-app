@@ -1828,3 +1828,127 @@ h3 {
 .photo-note {
   margin: 8px 0 0;
 }
+
+/* ---- Photo of your meal ---- */
+.photo-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.photo-row .btn {
+  margin: 0;
+  font-size: 17px;
+  padding-inline: 10px;
+}
+
+.meal-previews {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 8px 0 4px;
+}
+
+.meal-previews img {
+  height: 140px;
+  width: auto;
+  max-width: 100%;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.field textarea {
+  font: inherit;
+  font-weight: 400;
+  font-size: 18px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  resize: vertical;
+}
+
+.meal-items {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.meal-items li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.meal-items li.off {
+  opacity: 0.55;
+}
+
+.meal-check input {
+  width: 24px;
+  height: 24px;
+  margin-top: 10px;
+  accent-color: var(--leaf, var(--carrot));
+}
+
+.meal-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meal-items input.meal-name,
+.meal-item-nums input {
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  width: 100%;
+  min-width: 0;
+}
+
+.meal-item-nums {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.meal-item-nums input {
+  width: 5.5em;
+  font-weight: 400;
+}
+
+.meal-item-cal {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.photo-row > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
