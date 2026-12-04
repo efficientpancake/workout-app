@@ -85,6 +85,18 @@ function toFood(f) {
     .filter((m) => m.gramWeight > 0 && m.disseminationText && !/not specified/i.test(m.disseminationText))
     .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
   const portion = measures.find((m) => /^1 cup\b/i.test(m.disseminationText)) || measures[0];
+  // Every household portion, like "1 large" or "1 tablespoon", for the
+  // unit picker (lib/nutrition.js turns them into "large egg", "tbsp").
+  const portions = measures
+    .map((m) => {
+      const q = /^\s*(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s+(.+)$/.exec(m.disseminationText);
+      if (!q) return null;
+      const [w, frac] = q[1].includes("/") ? q[1].split(/\s+/).length === 2 ? [q[1].split(/\s+/)[0], q[1].split(/\s+/)[1]] : ["0", q[1]] : [q[1], null];
+      const [a, b] = frac ? frac.split("/").map(Number) : [0, 1];
+      const qty = Number(w) + (frac ? a / b : 0);
+      return qty > 0 ? { text: q[2], grams: m.gramWeight / qty } : null;
+    })
+    .filter(Boolean);
   const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
   const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
   return {
@@ -95,6 +107,7 @@ function toFood(f) {
     basis: "per100g",
     servingGrams: portion ? portion.gramWeight : null,
     servingLabel: portion ? portion.disseminationText : null,
+    portionTexts: portions,
     source: "usda",
     nutrients: {
       kcal: Math.round(kcal),

@@ -1,6 +1,7 @@
-// "Photo of your meal": Claude looks at a photo of what you're eating and
-// estimates each food on the plate, its weight, and its nutrition. These are
-// estimates, so you review and adjust them before anything is saved.
+// "Photo of your meal" and "Describe it": Claude looks at a photo of what
+// you're eating, or reads what you typed ("one large poached egg and a cup of
+// skim milk"), and lists each food with its amount and nutrition. You review
+// and adjust before anything is saved.
 // Runs only when you send a photo. Protected by the sign-in lock like every
 // other page.
 import Anthropic from "@anthropic-ai/sdk";
@@ -10,9 +11,11 @@ const NUM = { type: "number" };
 const ITEM = {
   type: "object",
   additionalProperties: false,
-  required: ["name", "grams", "kcal", "protein", "carbs", "sugar", "fat", "satFat", "fiber", "salt"],
+  required: ["name", "quantity", "portion", "grams", "kcal", "protein", "carbs", "sugar", "fat", "satFat", "fiber", "salt"],
   properties: {
     name: { type: "string" },
+    quantity: NUM,
+    portion: { type: "string" },
     grams: NUM,
     kcal: NUM,
     protein: NUM,
@@ -35,13 +38,13 @@ const SCHEMA = {
   },
 };
 
-const SYSTEM = `You estimate the nutrition of a meal from photos.
+const SYSTEM = `You estimate the nutrition of what someone ate, from photos, a description, or both.
 
-List each separate food you can see as its own item (for example "Grilled chicken breast", "White rice", "Caesar dressing"). For each, estimate the weight in grams of the portion shown, judging size from the plate, bowl, cutlery, hands or packaging. Then give typical nutrition PER 100 g for that food as prepared (cooked, dressed, fried and so on): kcal, and grams of protein, carbs, sugar, fat, satFat (saturated fat), fiber and salt. Use standard food composition values like the USDA's; do not invent unusual numbers.
+List each separate food as its own item (for example "Egg, poached", "Skim milk", "Caesar dressing"). For each, give the amount in an everyday unit: quantity and portion, where portion is a singular household unit like "large egg", "cup", "tbsp", "tsp", "slice", "piece", "medium banana" or "bar". Use the person's own words when they give them ("a cup of skim milk" is quantity 1, portion "cup"; "two eggs" is quantity 2, portion "large egg" unless they say a size). For photos, judge size from the plate, bowl, cutlery, hands or packaging. grams is the total weight of the whole amount (quantity x one portion). Then give typical nutrition PER 100 g for that food as prepared (cooked, dressed, fried and so on): kcal, and grams of protein, carbs, sugar, fat, satFat (saturated fat), fiber and salt. Use standard food composition values like the USDA's; do not invent unusual numbers.
 
 Include cooking oil, butter, sauces and dressings as their own items when the food looks fried, glossy or dressed, because they add a lot of calories. If the user adds a note (for example "cooked in olive oil" or "I only ate half"), follow it: it overrides what the photo suggests.
 
-Use -1 for any number you can't reasonably estimate. If the photos show no food, set found to false and items to []. Keep note to one short sentence about the biggest uncertainty (for example portion size or a hidden sauce), or "".`;
+Use -1 for any number you can't reasonably estimate. If there is no food in the photos or description, set found to false and items to []. Keep note to one short sentence about the biggest uncertainty (for example portion size or a hidden sauce), or "".`;
 
 export const maxDuration = 60;
 
@@ -61,8 +64,8 @@ export async function POST(request) {
     .slice(0, 3)
     .map((src) => /^data:([^;]+);base64,(.+)$/.exec(String(src || "")))
     .filter((m) => m && TYPES.includes(m[1]));
-  if (!images.length) return Response.json({ error: "empty" }, { status: 400 });
-  const note = String(body.note || "").trim().slice(0, 300);
+  const note = String(body.note || "").trim().slice(0, 600);
+  if (!images.length && !note) return Response.json({ error: "empty" }, { status: 400 });
 
   client ??= new Anthropic();
   try {
@@ -78,7 +81,10 @@ export async function POST(request) {
           role: "user",
           content: [
             ...images.map((m) => ({ type: "image", source: { type: "base64", media_type: m[1], data: m[2] } })),
-            { type: "text", text: note ? `Estimate this meal. My note: ${note}` : "Estimate this meal." },
+            {
+              type: "text",
+              text: images.length ? (note ? `Estimate this meal. My note: ${note}` : "Estimate this meal.") : `Estimate what I ate: ${note}`,
+            },
           ],
         },
       ],
@@ -96,14 +102,19 @@ export async function POST(request) {
         const grams = r1(it.grams);
         const kcal = r1(it.kcal);
         if (!grams || kcal == null) return null;
+        const quantity = r1(it.quantity) || 1;
+        const portion = String(it.portion || "").trim().slice(0, 40);
+        const each = Math.round((grams / quantity) * 10) / 10;
         return {
           food: {
             name: String(it.name || "Food").slice(0, 80),
             brand: null,
             barcode: null,
             basis: "per100g",
-            servingGrams: grams,
-            servingLabel: null,
+            servingGrams: portion ? each : grams,
+            servingLabel: portion ? `1 ${portion}` : null,
+            // lib/nutrition.js turns this into the unit picker's portion.
+            portionTexts: portion ? [{ text: portion, grams: each }] : [],
             source: "estimate",
             nutrients: {
               kcal: Math.round(kcal),
@@ -117,6 +128,7 @@ export async function POST(request) {
             },
           },
           grams: Math.round(grams),
+          quantity: portion ? quantity : null,
         };
       })
       .filter(Boolean);

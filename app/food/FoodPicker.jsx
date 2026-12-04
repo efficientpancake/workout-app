@@ -46,6 +46,7 @@ export default function FoodPicker({
   const [scanName, setScanName] = useState(null); // name the barcode had, without nutrition
   const [pickCount, setPickCount] = useState(0);
   const [mealFiles, setMealFiles] = useState(null);
+  const [mealNote, setMealNote] = useState("");
   const mealInput = useRef(null);
 
   const keep = (list) => (excludeMeals ? list.filter((it) => it.food.source !== "meal") : list);
@@ -130,7 +131,7 @@ export default function FoodPicker({
       const r = await searchFoods(query.trim());
       setResults(r);
       setStatus(
-        r.dishes.length || r.packaged.length ? r.trouble : "Nothing in the free food databases. Look it up online, or add it yourself."
+        r.dishes.length || r.packaged.length ? r.trouble : "Nothing in the free food databases. Look it up online, describe it, or add it yourself."
       );
     } catch (err) {
       setStatus(err.message);
@@ -221,6 +222,7 @@ export default function FoodPicker({
     return (
       <MealPhoto
         files={mealFiles}
+        initialNote={mealNote}
         onCancel={() => {
           setMealFiles(null);
           setView("list");
@@ -280,12 +282,24 @@ export default function FoodPicker({
         onChange={(e) => {
           if (e.target.files?.length) {
             setMealFiles([...e.target.files]);
+            setMealNote("");
             setAdded("");
             setView("meal");
           }
           e.target.value = "";
         }}
       />
+      <button
+        className="btn big photo-btn"
+        onClick={() => {
+          setMealFiles([]);
+          setMealNote("");
+          setAdded("");
+          setView("meal");
+        }}
+      >
+        Describe what you ate
+      </button>
       <div className="photo-row">
         <button className="btn big photo-btn" onClick={() => mealInput.current?.click()}>
           Photo of your meal
@@ -299,8 +313,8 @@ export default function FoodPicker({
         />
       </div>
       <p className="muted small photo-note">
-        Take a photo or pick one you already took. A meal photo gets you an estimate; a label photo gets you the exact numbers. You
-        check everything before it's saved.
+        Describe it in your own words ("one large poached egg"), or use a photo. A label photo gets you the exact numbers; a meal
+        photo or a description gets you an estimate. You check everything before it's saved.
       </p>
 
       <form className="row" onSubmit={search}>
@@ -319,6 +333,16 @@ export default function FoodPicker({
         <>
           <button className="btn big look-online" onClick={lookOnline} disabled={looking}>
             {looking ? "Looking it up..." : `Not here? Look up "${query.trim()}" online`}
+          </button>
+          <button
+            className="link-btn plain"
+            onClick={() => {
+              setMealFiles([]);
+              setMealNote(query.trim());
+              setView("meal");
+            }}
+          >
+            Or describe it, with how much you had
           </button>
           <FoodList
             title="Dishes and basic foods"

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { NUTRIENTS, nutrientsFor, servingWord, totalsFor } from "../../lib/nutrition";
+import { NUTRIENTS, nutrientsFor, totalsFor, unitOptions } from "../../lib/nutrition";
+import AmountPicker from "../food/AmountPicker";
 import { localDate } from "../../lib/db";
 import PhotoLabel from "../food/PhotoLabel";
 
@@ -28,11 +29,7 @@ export default function EditEntry({ entry, onSave, onRemove, onCancel }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const setNum = (setter) => (e) => setter(e.target.value.replace(/[^\d.]/g, ""));
-  const canUseGrams = original.basis === "per100g";
-  const word = servingWord(original);
-  const servingsLabel = word ? word[0].toUpperCase() + word.slice(1) : "Servings";
-  const labelBasis = canUseGrams ? "per 100 g" : "per serving";
+  const labelBasis = original.basis === "per100g" ? "per 100 g" : "per serving";
 
   // The food with any label fixes applied. Blank means unknown, not zero.
   const nutrients = { ...original.nutrients };
@@ -43,18 +40,11 @@ export default function EditEntry({ entry, onSave, onRemove, onCancel }) {
   const shown = { ...totals, satFat: satFat == null ? null : Math.round(satFat * 10) / 10 };
   const valid = Number(amount) > 0 && day && name.trim();
 
-  const switchUnit = (u) => {
-    if (u === unit) return;
-    setUnit(u);
-    if (u === "g") setAmount(String(original.servingGrams ? Math.round(original.servingGrams * (Number(amount) || 1)) : 100));
-    else setAmount("1");
-  };
-
   // New numbers from a photo. If the label counts differently (per 100 g vs
   // per serving), the amount resets to 1 serving so it can't be misread.
   const fromPhoto = (p) => {
     const next = { ...original, basis: p.basis, servingGrams: p.servingGrams, servingLabel: p.servingLabel, nutrients: p.nutrients, source: "photo" };
-    if (p.basis !== original.basis || (unit === "g" && p.basis !== "per100g")) {
+    if (p.basis !== original.basis || !unitOptions(next).some((o) => o.value === unit)) {
       setUnit("serving");
       setAmount("1");
     }
@@ -91,26 +81,15 @@ export default function EditEntry({ entry, onSave, onRemove, onCancel }) {
 
       <div className="field">
         <span>How much</span>
-        <div className="amount-row">
-          <input inputMode="decimal" value={amount} onChange={setNum(setAmount)} aria-label="Amount" />
-          {canUseGrams ? (
-            <div className="seg">
-              <button
-                type="button"
-                className={unit === "serving" ? "on" : ""}
-                onClick={() => switchUnit("serving")}
-                disabled={!original.servingGrams}
-              >
-                {servingsLabel}
-              </button>
-              <button type="button" className={unit === "g" ? "on" : ""} onClick={() => switchUnit("g")}>
-                Grams
-              </button>
-            </div>
-          ) : (
-            <span className="muted">servings</span>
-          )}
-        </div>
+        <AmountPicker
+          food={original}
+          amount={amount}
+          unit={unit}
+          onChange={(a, u) => {
+            setAmount(a);
+            setUnit(u);
+          }}
+        />
       </div>
 
       <div className="card">

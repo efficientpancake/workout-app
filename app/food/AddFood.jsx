@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { NUTRIENTS, describeAmount, nutrientsFor, servingWord, totalsFor } from "../../lib/nutrition";
+import { NUTRIENTS, describeAmount, nutrientsFor, totalsFor } from "../../lib/nutrition";
+import AmountPicker from "./AmountPicker";
 
 const hostOf = (url) => {
   try {
@@ -17,22 +18,11 @@ export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel
   const [unit, setUnit] = useState(initial.unit);
   const [name, setName] = useState(food.name === "Unnamed food" ? "" : food.name);
   const fromPhoto = food.source === "photo";
-  const canUseGrams = food.basis === "per100g";
   const totals = totalsFor(food, amount, unit);
   // Saturated fat isn't one of the saved totals, so work it out for the screen.
   const satFat = nutrientsFor(food, amount, unit).satFat;
   const shown = { ...totals, satFat: satFat == null ? null : Math.round(satFat * 10) / 10 };
   const valid = Number(amount) > 0 && (!fromPhoto || name.trim());
-  // "Cups" instead of "Servings" when one serving is 1 cup.
-  const word = servingWord(food);
-  const servingsLabel = word ? word[0].toUpperCase() + word.slice(1) : "Servings";
-
-  const switchUnit = (u) => {
-    if (u === unit) return;
-    setUnit(u);
-    if (u === "g") setAmount(String(food.servingGrams ? Math.round(food.servingGrams * (Number(amount) || 1)) : 100));
-    else setAmount("1");
-  };
 
   return (
     <div className="add-food">
@@ -48,7 +38,6 @@ export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel
         <h2 className="food-name">{food.name}</h2>
       )}
       {food.brand && <p className="muted">{food.brand}</p>}
-      {food.servingLabel && !word && <p className="muted small">Serving: {food.servingLabel}</p>}
       {food.source === "web" && (
         <p className="muted small">
           Found online
@@ -67,31 +56,15 @@ export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel
         <p className="muted small">A typical recipe from the USDA. Your best guess at the amount is fine.</p>
       )}
 
-      <div className="amount-row">
-        <input
-          inputMode="decimal"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
-          aria-label="Amount"
-        />
-        {canUseGrams ? (
-          <div className="seg">
-            <button
-              type="button"
-              className={unit === "serving" ? "on" : ""}
-              onClick={() => switchUnit("serving")}
-              disabled={!food.servingGrams}
-            >
-              {servingsLabel}
-            </button>
-            <button type="button" className={unit === "g" ? "on" : ""} onClick={() => switchUnit("g")}>
-              Grams
-            </button>
-          </div>
-        ) : (
-          <span className="muted">servings</span>
-        )}
-      </div>
+      <AmountPicker
+        food={food}
+        amount={amount}
+        unit={unit}
+        onChange={(a, u) => {
+          setAmount(a);
+          setUnit(u);
+        }}
+      />
 
       <div className="card">
         <p className="big-number">{totals.calories ?? "?"} calories</p>
