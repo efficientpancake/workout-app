@@ -154,10 +154,11 @@ export default function FoodPicker({
     setLooking(false);
   };
 
-  const save = async ({ amount, unit, name }) => {
+  const save = async ({ amount, unit, name, food: chosen }) => {
     setBusy(true);
     try {
-      const food = name && name !== picked.food.name ? { ...picked.food, name } : picked.food;
+      const base = chosen || picked.food;
+      const food = name && name !== base.name ? { ...base, name } : base;
       await doSave(food, amount, unit);
       setPicked(null);
       setManualBarcode(null);

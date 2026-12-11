@@ -125,7 +125,14 @@ export default function MealPhoto({ files = [], initialNote = "", onAdd, onCance
                   </label>
                   <div className="meal-item-body">
                     <input className="meal-name" value={it.name} onChange={(e) => update(i, { name: e.target.value })} aria-label="Food name" />
-                    <AmountPicker compact food={it.food} amount={it.amount} unit={it.unit} onChange={(a, u) => update(i, { amount: a, unit: u })} />
+                    <AmountPicker
+                      compact
+                      food={it.food}
+                      amount={it.amount}
+                      unit={it.unit}
+                      onChange={(a, u) => update(i, { amount: a, unit: u })}
+                      onFoodChange={(food) => update(i, { food })}
+                    />
                     <div className="meal-item-nums">
                       <span className="meal-item-cal">{t.calories ?? "?"} cal</span>
                       <span className="muted small">{t.protein ?? "?"} g protein</span>

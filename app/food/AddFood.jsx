@@ -13,7 +13,9 @@ const hostOf = (url) => {
 };
 
 // Pick how much you ate, see the totals, add it.
-export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel = "Add", photo = null }) {
+export default function AddFood({ food: picked, initial, onAdd, onCancel, busy, addLabel = "Add", photo = null }) {
+  // The food can gain a cup size while you choose (see AmountPicker).
+  const [food, setFood] = useState(picked);
   const [amount, setAmount] = useState(String(initial.amount));
   const [unit, setUnit] = useState(initial.unit);
   const [name, setName] = useState(food.name === "Unnamed food" ? "" : food.name);
@@ -58,6 +60,7 @@ export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel
 
       <AmountPicker
         food={food}
+        onFoodChange={setFood}
         amount={amount}
         unit={unit}
         onChange={(a, u) => {
@@ -84,7 +87,7 @@ export default function AddFood({ food, initial, onAdd, onCancel, busy, addLabel
         className="btn go big"
         disabled={!valid || busy}
         onClick={() =>
-          onAdd({ amount: Number(amount), unit, totals, label: describeAmount(food, amount, unit), name: fromPhoto ? name.trim() : undefined })
+          onAdd({ amount: Number(amount), unit, totals, label: describeAmount(food, amount, unit), name: fromPhoto ? name.trim() : undefined, food })
         }
       >
         {busy ? "Adding..." : addLabel}

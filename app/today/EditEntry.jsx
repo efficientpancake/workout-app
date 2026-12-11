@@ -83,6 +83,7 @@ export default function EditEntry({ entry, onSave, onRemove, onCancel }) {
         <span>How much</span>
         <AmountPicker
           food={original}
+          onFoodChange={setOriginal}
           amount={amount}
           unit={unit}
           onChange={(a, u) => {
