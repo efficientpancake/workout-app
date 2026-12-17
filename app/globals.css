@@ -2016,3 +2016,34 @@ h3 {
 .amount-picker.compact input {
   width: 4.5em;
 }
+
+/* ---- Coach chat: messages can be selected and copied ---- */
+.bubble {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.coach-reply {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.coach-reply .bubble {
+  max-width: 88%;
+}
+
+.copy-btn {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  background: none;
+  border: 1.5px solid var(--line);
+  color: var(--chalk-soft);
+  border-radius: 9px;
+  padding: 6px 12px;
+  margin-left: 4px;
+  cursor: pointer;
+}

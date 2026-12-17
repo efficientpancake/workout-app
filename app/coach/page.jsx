@@ -187,11 +187,18 @@ export default function Coach() {
 
       <div className="chat-log" aria-live="polite">
         {ctx && <p className="bubble coach-bubble">{greeting(ctx)}</p>}
-        {messages.map((m, i) => (
-          <p key={i} className={`bubble ${m.role === "user" ? "me-bubble" : "coach-bubble"}`}>
-            {m.text}
-          </p>
-        ))}
+        {messages.map((m, i) =>
+          m.role === "user" ? (
+            <p key={i} className="bubble me-bubble">
+              {m.text}
+            </p>
+          ) : (
+            <div key={i} className="coach-reply">
+              <p className="bubble coach-bubble">{m.text}</p>
+              <CopyButton text={m.text} />
+            </div>
+          )
+        )}
         {thinking && <p className="bubble coach-bubble thinking">Thinking...</p>}
         <div ref={endRef} />
       </div>
@@ -233,5 +240,33 @@ export default function Coach() {
 
       <p className="muted small chat-note">Your food log is sent to Anthropic to answer. About 1 cent a message.</p>
     </main>
+  );
+}
+
+// Copies a coach reply. Long-press selecting works too, but this is one tap.
+function CopyButton({ text }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Older browsers: copy through a hidden text box.
+      const box = document.createElement("textarea");
+      box.value = text;
+      box.setAttribute("readonly", "");
+      box.style.position = "fixed";
+      box.style.opacity = "0";
+      document.body.appendChild(box);
+      box.select();
+      document.execCommand("copy");
+      box.remove();
+    }
+    setDone(true);
+    setTimeout(() => setDone(false), 2000);
+  };
+  return (
+    <button type="button" className="copy-btn" onClick={copy} aria-live="polite">
+      {done ? "Copied" : "Copy"}
+    </button>
   );
 }
