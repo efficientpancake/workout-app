@@ -175,8 +175,7 @@ export default function Today() {
   const net = eaten - burned;
   const target = profile?.calorie_target;
   const left = target ? target - net : null;
-  // No warning colors past the target: it's information, not a scolding.
-  const status = target ? (dayStatus(net, target) === "over" ? "close" : dayStatus(net, target)) : "under";
+  const status = target ? dayStatus(net, target) : "under";
 
   const next = planned
     .filter((p) => !p.logged)
@@ -207,12 +206,12 @@ export default function Today() {
       ) : (
         <section className="left-board" aria-label="Calories">
           <div className="left-head">
-            <p className="left-label">{left >= 0 ? "Calories left" : "Past your target by"}</p>
+            <p className="left-label">{left >= 0 ? "Calories left" : "Calories over"}</p>
             <Link className="goals-link" href="/profile">
               Your goals ›
             </Link>
           </div>
-          <p className="left-number">
+          <p className={`left-number ${left < 0 ? "over" : ""}`}>
             {Math.abs(left).toLocaleString()}
             <span className="unit">cal</span>
           </p>
