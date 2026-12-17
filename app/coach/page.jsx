@@ -89,7 +89,7 @@ function buildContext({ profile, entries, byDay, moves, meals, date }) {
       fiber_g: r1(e.fiber),
     })),
     exerciseToday: moves.map((m) => ({ name: m.name, minutes: m.minutes, caloriesBurnedEstimate: m.calories || null })),
-    exerciseNote: "Calories burned from exercise are added back: caloriesLeft = target - eaten + burned. Burn numbers are estimates.",
+    exerciseNote: "Calories burned from exercise are hers to eat: caloriesLeft = target - eaten + burned. Eating them is the point of working out. Burn numbers are estimates.",
     last7DaysCalories: last7,
     savedMeals: meals.map((m) => {
       const p = mealTotals(m).perServing;
@@ -102,7 +102,7 @@ function greeting(ctx) {
   const left = ctx.caloriesLeft;
   const proteinToGo = ctx.targets.protein_g != null ? Math.max(0, Math.round(ctx.targets.protein_g - ctx.eatenToday.protein_g)) : null;
   const parts = [];
-  if (left != null) parts.push(left >= 0 ? `${left.toLocaleString()} calories left` : `${(-left).toLocaleString()} calories over`);
+  if (left != null && left > 0) parts.push(`${left.toLocaleString()} calories left`);
   if (proteinToGo) parts.push(`${proteinToGo} g protein to go`);
   return parts.length ? `I can see today's log. ${parts.join(", ")}. What's on your mind?` : "I can see today's log. What's on your mind?";
 }
