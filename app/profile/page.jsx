@@ -13,6 +13,7 @@ import {
   lbToKg,
   suggestTargets,
 } from "../../lib/nutrition";
+import Export from "./Export";
 import { DEFAULT_PROTEIN_PER_KG, OFFICIAL_PROTEIN_G, ageOf } from "../../lib/targets";
 
 // Your stats and daily goals. The form shows kg/cm or lb/ft; everything is
@@ -284,6 +285,8 @@ export default function Profile() {
         <button className="btn go big" disabled={saving}>{saving ? "Saving..." : "Save goals"}</button>
         {message && <p className="error">{message}</p>}
       </form>
+
+      <Export target={Number(form.calories) || suggested?.calories || null} />
     </main>
   );
 }

@@ -2047,3 +2047,16 @@ h3 {
   margin-left: 4px;
   cursor: pointer;
 }
+
+/* ---- Export your data (Your goals) ---- */
+.export-card {
+  margin-top: 28px;
+}
+
+.export-card h2 {
+  margin-top: 0;
+}
+
+.export-card .btn {
+  margin-top: 8px;
+}
