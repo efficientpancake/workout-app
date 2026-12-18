@@ -69,6 +69,7 @@ create table public.meals (
   name text not null,
   servings numeric not null default 1,
   items jsonb not null default '[]',
+  cups numeric, -- how many cups it makes, if you measured it
   created_at timestamptz not null default now()
 );
 

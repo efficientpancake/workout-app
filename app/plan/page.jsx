@@ -16,7 +16,7 @@ import {
   updatePlanItem,
 } from "../../lib/db";
 import { describeAmount, totalsFor } from "../../lib/nutrition";
-import { mealToFood, mealTotals, planItemFood, shiftDate, weekDays, weekStart } from "../../lib/meals";
+import { mealPortionWord, mealToFood, mealTotals, planItemFood, shiftDate, weekDays, weekStart } from "../../lib/meals";
 import { draftWeek, swapFor } from "../../lib/draft";
 
 // Plan: your meals, the week ahead, and the shopping list.
@@ -103,7 +103,15 @@ export default function Plan() {
           onSave={async ({ food, amount, unit }) => {
             const row =
               food.mealId && mealsById.has(food.mealId)
-                ? { plan_on: day, meal_id: food.mealId, food: null, amount, unit: "serving", logged: false }
+                ? {
+                    plan_on: day,
+                    meal_id: food.mealId,
+                    food: null,
+                    // The plan counts a meal in servings; a cup of a pot is a share of one.
+                    amount: unit === "p:cup" && food.cupServings ? Math.round(amount * food.cupServings * 100) / 100 : amount,
+                    unit: "serving",
+                    logged: false,
+                  }
                 : { plan_on: day, meal_id: null, food, amount, unit, logged: false };
             const made = await addPlanItem(row);
             setPlan((list) => [...list, made]);
@@ -186,7 +194,7 @@ export default function Plan() {
     const food = mealToFood(meal);
     try {
       await addFood({ eaten_on: today, food, amount: 1, unit: "serving", ...totalsFor(food, 1, "serving") });
-      setStatus(`Logged 1 serving of ${meal.name} to today.`);
+      setStatus(`Logged 1 ${mealPortionWord(meal)} of ${meal.name} to today.`);
     } catch (e) {
       setStatus(e.message);
     }
@@ -337,10 +345,11 @@ export default function Plan() {
                     <button className="fl-main" onClick={() => setMode({ type: "meal", meal: m })}>
                       <span className="fl-name">{m.name}</span>
                       <span className="muted small">
-                        {per.calories ?? "?"} cal · {per.protein ?? 0} g protein a serving · makes {m.servings}
+                        {per.calories ?? "?"} cal · {per.protein ?? 0} g protein a {mealPortionWord(m)} · makes {m.servings}
+                        {mealPortionWord(m) === "cup" ? (Number(m.servings) === 1 ? " cup" : " cups") : ""}
                       </span>
                     </button>
-                    <button className="quick-add" onClick={() => logMeal(m)} aria-label={`Log 1 serving of ${m.name} to today`}>
+                    <button className="quick-add" onClick={() => logMeal(m)} aria-label={`Log 1 ${mealPortionWord(m)} of ${m.name} to today`}>
                       Log 1
                     </button>
                   </li>
@@ -348,7 +357,7 @@ export default function Plan() {
               })}
             </ul>
           )}
-          {meals.length > 0 && <p className="muted small">Tap a meal to change it. Log 1 adds one serving to today.</p>}
+          {meals.length > 0 && <p className="muted small">Tap a meal to change it. Log 1 adds one serving (or one cup) to today.</p>}
         </>
       )}
 

@@ -6,6 +6,7 @@ import AddFood from "./AddFood";
 import ManualFood from "./ManualFood";
 import PhotoLabel from "./PhotoLabel";
 import MealPhoto from "./MealPhoto";
+import { mealToFood } from "../../lib/meals";
 import { addFavorite, foodKey, listFavorites, recentFoods, removeFavorite } from "../../lib/db";
 import {
   defaultAmount,
@@ -190,6 +191,7 @@ export default function FoodPicker({
           key={pickCount}
           food={picked.food}
           photo={
+            picked.food.source !== "meal" && (
             <PhotoLabel
               label={picked.food.source === "photo" ? "Take the photo again" : "Numbers look wrong? Use a photo of the label"}
               className="link-btn plain"
@@ -204,6 +206,7 @@ export default function FoodPicker({
                 })
               }
             />
+            )
           }
           initial={picked.initial}
           busy={busy}
@@ -228,6 +231,15 @@ export default function FoodPicker({
           setMealFiles(null);
           setView("list");
         }}
+        onSaveMeal={
+          excludeMeals
+            ? null
+            : (meal) => {
+                setMealFiles(null);
+                pick(mealToFood(meal));
+                setAdded(`Saved ${meal.name} to Your meals.`);
+              }
+        }
         onAdd={async (list) => {
           for (const it of list) await onSave({ ...it, totals: totalsFor(it.food, it.amount, it.unit) });
           setAdded(`Added ${list.map((it) => it.food.name).join(", ")}.`);

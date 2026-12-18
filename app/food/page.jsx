@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import FoodPicker from "./FoodPicker";
 import { addFood, listMeals, localDate } from "../../lib/db";
 import { mealToFood } from "../../lib/meals";
+import { defaultAmount } from "../../lib/nutrition";
 
 // Add food to a day: scan, search, your meals, favorites, recent, or type it in.
 export default function Food() {
@@ -41,7 +42,7 @@ export default function Food() {
   };
 
   const mealList = meals.length
-    ? [{ title: "Your meals", items: meals.map((m) => ({ food: mealToFood(m), amount: 1, unit: "serving" })) }]
+    ? [{ title: "Your meals", items: meals.map((m) => ({ food: mealToFood(m), ...defaultAmount(mealToFood(m)) })) }]
     : [];
 
   return (

@@ -5,11 +5,13 @@ import FoodPicker from "../food/FoodPicker";
 import { deleteMeal, saveMeal } from "../../lib/db";
 import { describeAmount, totalsFor } from "../../lib/nutrition";
 import { mealTotals } from "../../lib/meals";
+import MealYield from "./MealYield";
 
 // Build or edit a meal: a name, the foods in it, and how many servings it makes.
 export default function MealEditor({ meal, onDone, onCancel }) {
   const [name, setName] = useState(meal?.name || "");
   const [servings, setServings] = useState(String(meal?.servings ?? 1));
+  const [yieldUnit, setYieldUnit] = useState(Number(meal?.cups) > 0 ? "cups" : "servings");
   const [items, setItems] = useState(meal?.items || []);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -33,13 +35,21 @@ export default function MealEditor({ meal, onDone, onCancel }) {
 
   const n = Number(servings) > 0 ? Number(servings) : 1;
   const { total, perServing } = mealTotals({ items, servings: n });
+  const word = yieldUnit === "cups" ? "cup" : "serving";
   const valid = name.trim() && items.length > 0 && Number(servings) > 0;
 
   const save = async () => {
     setBusy(true);
     setError("");
     try {
-      await saveMeal({ id: meal?.id, name: name.trim(), servings: n, items });
+      await saveMeal({
+        id: meal?.id,
+        name: name.trim(),
+        servings: n,
+        items,
+        cups: yieldUnit === "cups" ? n : null,
+        hadCups: Number(meal?.cups) > 0,
+      });
       onDone();
     } catch (e) {
       setError(e.message);
@@ -62,21 +72,14 @@ export default function MealEditor({ meal, onDone, onCancel }) {
       <div className="run-head">
         <button className="link-btn plain-left" onClick={onCancel}>Back</button>
       </div>
-      <h1 className="run-title">{meal ? "Edit meal" : "New meal"}</h1>
+      <h1 className="run-title">{meal?.id ? "Edit meal" : "New meal"}</h1>
 
       <label className="field">
         <span>Name</span>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Chicken and rice" />
       </label>
 
-      <label className="field">
-        <span>Makes how many servings?</span>
-        <input
-          inputMode="decimal"
-          value={servings}
-          onChange={(e) => setServings(e.target.value.replace(/[^\d.]/g, ""))}
-        />
-      </label>
+      <MealYield amount={servings} unit={yieldUnit} onAmount={setServings} onUnit={setYieldUnit} />
 
       <p className="list-title">In this meal</p>
       {items.length ? (
@@ -110,12 +113,12 @@ export default function MealEditor({ meal, onDone, onCancel }) {
 
       {items.length > 0 && (
         <div className="card">
-          <p className="big-number">{perServing.calories ?? "?"} calories a serving</p>
+          <p className="big-number">{perServing.calories ?? "?"} calories a {word}</p>
           <p className="muted">
-            Protein {perServing.protein ?? 0} g · Fiber {perServing.fiber ?? 0} g a serving
+            Protein {perServing.protein ?? 0} g · Fiber {perServing.fiber ?? 0} g a {word}
           </p>
           <p className="muted small">
-            Whole meal: {total.calories ?? "?"} calories, {n} {n === 1 ? "serving" : "servings"}
+            Whole meal: {total.calories ?? "?"} calories, {n} {n === 1 ? word : `${word}s`}
           </p>
         </div>
       )}
@@ -123,7 +126,7 @@ export default function MealEditor({ meal, onDone, onCancel }) {
       <button className="btn go big" disabled={!valid || busy} onClick={save}>
         {busy ? "Saving..." : "Save meal"}
       </button>
-      {meal && (
+      {meal?.id && (
         <button className="link-btn plain" onClick={remove}>
           Delete this meal
         </button>

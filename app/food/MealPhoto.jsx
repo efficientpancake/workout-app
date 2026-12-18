@@ -3,11 +3,15 @@
 import { useEffect, useState } from "react";
 import { estimateMealPhotos, portionsFor, totalsFor } from "../../lib/nutrition";
 import AmountPicker from "./AmountPicker";
+import MealYield from "../plan/MealYield";
+import { saveMeal } from "../../lib/db";
 
 // Photo of your meal, or Describe it: Claude lists each food with an amount
 // in everyday units (1 large egg, 1 cup), you fix anything that looks off,
 // and add them all. With files it's a photo; without, you type it.
-export default function MealPhoto({ files = [], initialNote = "", onAdd, onCancel }) {
+// onSaveMeal(meal), if given, offers to save the foods as a meal in Your
+// meals: a pot of chili you made, so next time it's one tap.
+export default function MealPhoto({ files = [], initialNote = "", onAdd, onCancel, onSaveMeal }) {
   const typing = !files.length;
   const [previews, setPreviews] = useState([]);
   const [note, setNote] = useState(initialNote);
@@ -16,6 +20,10 @@ export default function MealPhoto({ files = [], initialNote = "", onAdd, onCance
   const [hint, setHint] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false); // the Save to Your meals form is open
+  const [mealName, setMealName] = useState("");
+  const [makes, setMakes] = useState("");
+  const [makesUnit, setMakesUnit] = useState("cups");
 
   useEffect(() => {
     const urls = [...files].slice(0, 3).map((f) => URL.createObjectURL(f));
@@ -66,6 +74,24 @@ export default function MealPhoto({ files = [], initialNote = "", onAdd, onCance
     }
   };
 
+  const makesN = Number(makes);
+  const saveAsMeal = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const meal = await saveMeal({
+        name: mealName.trim(),
+        servings: makesN,
+        cups: makesUnit === "cups" ? makesN : null,
+        items: chosen.map((it) => ({ food: foodOf(it), amount: Number(it.amount), unit: it.unit })),
+      });
+      await onSaveMeal(meal);
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="add-food meal-photo">
       <div className="run-head">
@@ -100,6 +126,11 @@ export default function MealPhoto({ files = [], initialNote = "", onAdd, onCance
               autoFocus={typing}
             />
           </label>
+          {typing && onSaveMeal && (
+            <p className="muted small">
+              Cooked a big batch, like chili? List everything that went in the pot, then save it as a meal. Next time it's in Your meals.
+            </p>
+          )}
           <button className="btn go big" onClick={estimate} disabled={phase === "estimating" || (typing && !note.trim())}>
             {phase === "estimating" ? "Working it out. This takes about 20 seconds..." : "Estimate the calories"}
           </button>
@@ -151,9 +182,38 @@ export default function MealPhoto({ files = [], initialNote = "", onAdd, onCance
             </p>
           </div>
 
-          <button className="btn go big" onClick={addAll} disabled={busy || !chosen.length}>
-            {busy ? "Adding..." : `Add ${chosen.length} ${chosen.length === 1 ? "food" : "foods"}`}
-          </button>
+          {saving ? (
+            <div className="card save-meal">
+              <p className="list-title">Save to Your meals</p>
+              <label className="field">
+                <span>Name</span>
+                <input value={mealName} onChange={(e) => setMealName(e.target.value)} placeholder="e.g. Turkey chili" autoFocus />
+              </label>
+              <MealYield label="How much did it make?" amount={makes} unit={makesUnit} onAmount={setMakes} onUnit={setMakesUnit} />
+              {makesN > 0 && (
+                <p className="big-number">
+                  {Math.round(sum("calories") / makesN)} calories a {makesUnit === "cups" ? "cup" : "serving"}
+                </p>
+              )}
+              <button className="btn go big" onClick={saveAsMeal} disabled={busy || !mealName.trim() || !(makesN > 0) || !chosen.length}>
+                {busy ? "Saving..." : "Save, then pick how much you ate"}
+              </button>
+              <button className="link-btn plain" onClick={() => setSaving(false)} disabled={busy}>
+                Not now
+              </button>
+            </div>
+          ) : (
+            <>
+              <button className="btn go big" onClick={addAll} disabled={busy || !chosen.length}>
+                {busy ? "Adding..." : `Add ${chosen.length} ${chosen.length === 1 ? "food" : "foods"}`}
+              </button>
+              {onSaveMeal && (
+                <button className="btn big" onClick={() => setSaving(true)} disabled={busy || !chosen.length}>
+                  Save as a meal you made
+                </button>
+              )}
+            </>
+          )}
           <button className="link-btn plain" onClick={() => setPhase("note")} disabled={busy}>
             {typing ? "Change what I typed" : "Estimate again"}
           </button>
