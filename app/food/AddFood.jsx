@@ -54,8 +54,11 @@ export default function AddFood({ food: picked, initial, onAdd, onCancel, busy, 
           . Check it against the bag if you have it.
         </p>
       )}
-      {food.source === "usda" && (
+      {food.source === "usda" && !food.barcode && (
         <p className="muted small">A typical recipe from the USDA. Your best guess at the amount is fine.</p>
+      )}
+      {food.source === "usda" && food.barcode && (
+        <p className="muted small">From the USDA's database of packaged foods. Check the numbers against the label if you can.</p>
       )}
 
       <AmountPicker

@@ -45,6 +45,7 @@ export default function FoodPicker({
   const [added, setAdded] = useState("");
   const [looking, setLooking] = useState(false);
   const [scanName, setScanName] = useState(null); // name the barcode had, without nutrition
+  const [scanNote, setScanNote] = useState(null); // { code, text, looking } after a scan
   const [pickCount, setPickCount] = useState(0);
   const [mealFiles, setMealFiles] = useState(null);
   const [mealNote, setMealNote] = useState("");
@@ -102,24 +103,33 @@ export default function FoodPicker({
     if (initialPick) pick(initialPick.food, { amount: initialPick.amount, unit: initialPick.unit });
   }, [initialPick]);
 
+  // After a scan the result shows right under the Scan button, so it's never
+  // missed: the food, or what to do when the databases don't have it.
   const onCode = useCallback(async (code) => {
     setView("list");
-    setStatus("Looking up that barcode...");
+    setStatus("");
     setScanName(null);
+    setScanNote({ code, text: "Looking up that barcode...", looking: true });
+    window.scrollTo({ top: 0 });
     try {
       const r = await lookupBarcode(code);
-      if (r.food) pick(r.food);
-      else {
+      if (r.food) {
+        setScanNote(null);
+        pick(r.food);
+      } else {
         setManualBarcode(code);
         setScanName(r.noCalories ? r.name || null : null);
-        setStatus(
-          r.noCalories
-            ? `Found ${r.name || "it"}, but it has no calorie info. Take a photo of the nutrition label, or add it yourself.`
-            : "That barcode isn't in the food database. Take a photo of the nutrition label, or add it yourself."
-        );
+        setScanNote({
+          code,
+          text: r.usdaBusy
+            ? `${r.noCalories ? `Found ${r.name || "it"}, but with no calorie info` : "That barcode isn't in Open Food Facts"}, and the USDA database is busy. Wait a minute and scan again.`
+            : r.noCalories
+              ? `Found ${r.name || "it"}, but with no calorie info.`
+              : "That barcode isn't in either food database yet.",
+        });
       }
     } catch (e) {
-      setStatus(e.message);
+      setScanNote({ code, text: e.message, failed: true });
     }
   }, []);
 
@@ -164,6 +174,7 @@ export default function FoodPicker({
       setPicked(null);
       setManualBarcode(null);
       setScanName(null);
+      setScanNote(null);
       setView("list");
       setStatus("");
     } catch (err) {
@@ -282,9 +293,33 @@ export default function FoodPicker({
         </p>
       )}
 
-      <button className="btn go big scan-btn" onClick={() => { setAdded(""); setView("scan"); }}>
-        Scan a barcode
+      <button className="btn go big scan-btn" onClick={() => { setAdded(""); setScanNote(null); setView("scan"); }}>
+        {scanNote && !scanNote.looking ? "Scan again" : "Scan a barcode"}
       </button>
+
+      {scanNote && (
+        <div className="card scan-note" role="status">
+          <p className="scan-note-text">{scanNote.text}</p>
+          <p className="muted small">Barcode {scanNote.code}. If that doesn't match the package, scan again.</p>
+          {!scanNote.looking && !scanNote.failed && (
+            <>
+              <PhotoLabel
+                label="Take a photo of the nutrition label"
+                className="btn go big"
+                hint={scanName || ""}
+                barcode={scanNote.code}
+                onFood={(food) => {
+                  setScanNote(null);
+                  pick(food);
+                }}
+              />
+              <button className="link-btn plain" onClick={() => { setScanNote(null); setView("manual"); }}>
+                Or type in the numbers yourself
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       <input
         ref={mealInput}

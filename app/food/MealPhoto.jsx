@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { estimateMealPhotos, portionsFor, totalsFor } from "../../lib/nutrition";
+import { batchYield, estimateMealPhotos, portionsFor, totalsFor } from "../../lib/nutrition";
 import AmountPicker from "./AmountPicker";
 import MealYield from "../plan/MealYield";
 import { saveMeal } from "../../lib/db";
@@ -189,7 +189,19 @@ export default function MealPhoto({ files = [], initialNote = "", onAdd, onCance
                 <span>Name</span>
                 <input value={mealName} onChange={(e) => setMealName(e.target.value)} placeholder="e.g. Turkey chili" autoFocus />
               </label>
-              <MealYield label="How much did it make?" amount={makes} unit={makesUnit} onAmount={setMakes} onUnit={setMakesUnit} />
+              <MealYield
+                label="How much did it make?"
+                amount={makes}
+                unit={makesUnit}
+                onAmount={setMakes}
+                onUnit={setMakesUnit}
+                estimate={() =>
+                  batchYield(
+                    mealName.trim(),
+                    chosen.map((it) => ({ food: foodOf(it), amount: Number(it.amount), unit: it.unit }))
+                  )
+                }
+              />
               {makesN > 0 && (
                 <p className="big-number">
                   {Math.round(sum("calories") / makesN)} calories a {makesUnit === "cups" ? "cup" : "serving"}

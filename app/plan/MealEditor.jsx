@@ -3,7 +3,7 @@
 import { useState } from "react";
 import FoodPicker from "../food/FoodPicker";
 import { deleteMeal, saveMeal } from "../../lib/db";
-import { describeAmount, totalsFor } from "../../lib/nutrition";
+import { batchYield, describeAmount, totalsFor } from "../../lib/nutrition";
 import { mealTotals } from "../../lib/meals";
 import MealYield from "./MealYield";
 
@@ -79,7 +79,13 @@ export default function MealEditor({ meal, onDone, onCancel }) {
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Chicken and rice" />
       </label>
 
-      <MealYield amount={servings} unit={yieldUnit} onAmount={setServings} onUnit={setYieldUnit} />
+      <MealYield
+        amount={servings}
+        unit={yieldUnit}
+        onAmount={setServings}
+        onUnit={setYieldUnit}
+        estimate={items.length ? () => batchYield(name.trim(), items) : null}
+      />
 
       <p className="list-title">In this meal</p>
       {items.length ? (

@@ -2060,3 +2060,17 @@ h3 {
 .export-card .btn {
   margin-top: 8px;
 }
+
+/* After a scan: what happened, right under the Scan button. */
+.scan-note {
+  margin: 12px 0;
+}
+
+.scan-note-text {
+  font-weight: 700;
+  font-size: 19px;
+}
+
+.scan-note .btn {
+  margin-top: 12px;
+}
