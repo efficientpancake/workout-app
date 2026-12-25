@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { caloriesByDay, getProfile, listActivities, listFood, listMeals, localDate } from "../../lib/db";
+import { caloriesByDay, getProfile, listActivities, listDaysOff, listFood, listMeals, localDate } from "../../lib/db";
 import { describeAmount } from "../../lib/nutrition";
 import { mealTotals, shiftDate } from "../../lib/meals";
 import { targetValue } from "../../lib/targets";
@@ -17,6 +17,8 @@ const QUICK = [
   "How did I do today?",
   "Plan my dinner",
 ];
+
+const QUICK_OFF = ["Give me an easy dinner idea", "What's a good way to recover today?"];
 
 const STORE = "fgf-coach";
 const sum = (rows, key) => rows.reduce((a, r) => a + (Number(r[key]) || 0), 0);
@@ -37,18 +39,27 @@ function saveChat(date, messages) {
 }
 
 // Everything the coach knows, built fresh for each message.
-function buildContext({ profile, entries, byDay, moves, meals, date }) {
+function buildContext({ profile, entries, byDay, moves, meals, daysOff, date }) {
   const eaten = Math.round(sum(entries, "calories"));
   const burned = Math.round(sum(moves, "calories"));
   const target = profile?.calorie_target ?? null;
   const last7 = [];
   for (let i = 1; i <= 7; i++) {
     const d = shiftDate(date, -i);
-    if (byDay[d] > 0) last7.push({ date: d, calories: Math.round(byDay[d]) });
+    if (byDay[d] > 0 && !daysOff.has(d)) last7.push({ date: d, calories: Math.round(byDay[d]) });
+  }
+  const now = { today: date, timeNow: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) };
+  // On a day off the coach gets no numbers for today at all.
+  if (daysOff.has(date)) {
+    return {
+      ...now,
+      dayOff: true,
+      exerciseToday: moves.map((m) => ({ name: m.name, minutes: m.minutes })),
+      savedMeals: meals.map((m) => ({ name: m.name })),
+    };
   }
   return {
-    today: date,
-    timeNow: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+    ...now,
     targets: {
       calories: target,
       protein_g: targetValue(profile, "protein"),
@@ -99,6 +110,7 @@ function buildContext({ profile, entries, byDay, moves, meals, date }) {
 }
 
 function greeting(ctx) {
+  if (ctx.dayOff) return "You're taking today off from tracking. Enjoy it. I'm here if you want to talk.";
   const left = ctx.caloriesLeft;
   const proteinToGo = ctx.targets.protein_g != null ? Math.max(0, Math.round(ctx.targets.protein_g - ctx.eatenToday.protein_g)) : null;
   const parts = [];
@@ -133,14 +145,15 @@ export default function Coach() {
   const endRef = useRef(null);
 
   const load = async () => {
-    const [profile, entries, byDay, moves, meals] = await Promise.all([
+    const [profile, entries, byDay, moves, meals, daysOff] = await Promise.all([
       getProfile(),
       listFood(date),
       caloriesByDay(shiftDate(date, -7), date),
       listActivities(date, date),
       listMeals(),
+      listDaysOff(),
     ]);
-    const next = { profile, entries, byDay, moves, meals };
+    const next = { profile, entries, byDay, moves, meals, daysOff };
     setData(next);
     return next;
   };
@@ -206,7 +219,7 @@ export default function Coach() {
       {error && <p className="error">{error}</p>}
 
       <div className="quick-asks">
-        {QUICK.map((q) => (
+        {(ctx?.dayOff ? QUICK_OFF : QUICK).map((q) => (
           <button key={q} className="quick-ask" disabled={thinking || !data} onClick={() => send(q)}>
             {q}
           </button>

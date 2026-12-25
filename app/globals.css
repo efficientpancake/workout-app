@@ -2074,3 +2074,20 @@ h3 {
 .scan-note .btn {
   margin-top: 12px;
 }
+
+/* ---- Day off: no numbers, just a rest ---- */
+.day-off-title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 56px;
+  line-height: 1;
+  margin: 4px 0 12px;
+}
+
+.day-off .btn {
+  margin-top: 16px;
+}
+
+.day-off-btn {
+  margin-top: 0;
+}

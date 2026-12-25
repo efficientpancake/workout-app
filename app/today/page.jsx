@@ -12,11 +12,13 @@ import {
   getProfile,
   listFavorites,
   listActivities,
+  listDaysOff,
   listFood,
   listMeals,
   listPlan,
   localDate,
   recentFoods,
+  setDayOff,
   updateFood,
   updatePlanItem,
 } from "../../lib/db";
@@ -46,11 +48,18 @@ export default function Today() {
   const [week, setWeek] = useState([]);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(null);
+  const [daysOff, setDaysOff] = useState(null); // Set of dates, null while loading
   const router = useRouter();
 
   useEffect(() => {
     setDate(new URLSearchParams(window.location.search).get("date") || localDate());
     getProfile().then(setProfile).catch((e) => setError(e.message));
+    listDaysOff()
+      .then(setDaysOff)
+      .catch((e) => {
+        setDaysOff(new Set());
+        setError(e.message);
+      });
     listMeals()
       .then((m) => setMealsById(new Map(m.map((x) => [x.id, x]))))
       .catch(() => {});
@@ -114,6 +123,19 @@ export default function Today() {
     }
   };
 
+  const toggleDayOff = async (on) => {
+    setBusy(true);
+    setError("");
+    try {
+      await setDayOff(date, on);
+      setDaysOff(await listDaysOff());
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setError(e.message);
+    }
+    setBusy(false);
+  };
+
   const logPlanned = async (item, food) => {
     setBusy(true);
     try {
@@ -146,7 +168,7 @@ export default function Today() {
     }
   };
 
-  if (!date || profile === undefined) return <main className="screen" />;
+  if (!date || profile === undefined || !daysOff) return <main className="screen" />;
 
   if (editing) {
     return (
@@ -181,6 +203,7 @@ export default function Today() {
     .filter((p) => !p.logged)
     .map((p) => ({ item: p, food: planItemFood(p, mealsById) }))
     .find((r) => r.food);
+  const off = daysOff.has(date);
   const nextCal = next ? totalsFor(next.food, next.item.amount, next.item.unit).calories : null;
 
   return (
@@ -195,7 +218,18 @@ export default function Today() {
         </button>
       </div>
 
-      {!profile ? (
+      {off ? (
+        <section className="left-board day-off" aria-label="Day off">
+          <p className="day-off-title">Day off</p>
+          <p className="muted">
+            No calorie tracking {isToday ? "today" : "this day"}. It won't count in your averages or break your streak.
+            {entries.length > 0 && " What you logged is saved, just not counted."}
+          </p>
+          <button className="btn big" disabled={busy} onClick={() => toggleDayOff(false)}>
+            Track this day instead
+          </button>
+        </section>
+      ) : !profile ? (
         <div className="card">
           <p className="big-number">Set your target</p>
           <p className="muted">Enter your stats once and the app works out how much to eat each day to lose weight.</p>
@@ -234,7 +268,7 @@ export default function Today() {
         </section>
       )}
 
-      {next && (
+      {next && !off && (
         <section className="card next-up">
           <h2>Next on your plan</h2>
           <div className="next-row">
@@ -258,13 +292,21 @@ export default function Today() {
         </section>
       )}
 
-      <Link className="btn go big link-as-btn" href={isToday ? "/food" : `/food?date=${date}`}>
-        {isToday ? "Add food" : `Add food to ${label}`}
-      </Link>
+      {!off && (
+        <>
+          <Link className="btn go big link-as-btn" href={isToday ? "/food" : `/food?date=${date}`}>
+            {isToday ? "Add food" : `Add food to ${label}`}
+          </Link>
+          <button className="btn big day-off-btn" disabled={busy} onClick={() => toggleDayOff(true)}>
+            Day off
+          </button>
+        </>
+      )}
 
       <Exercise
         date={date}
         isToday={isToday}
+        hideCalories={off}
         moves={moves}
         week={week}
         weight={profile?.weight_kg}
@@ -273,8 +315,8 @@ export default function Today() {
         onError={setError}
       />
 
-      <h2 className="list-title">Eaten {isToday ? "today" : "this day"}</h2>
-      {meals.length > 0 ? (
+      {!off && <h2 className="list-title">Eaten {isToday ? "today" : "this day"}</h2>}
+      {off ? null : meals.length > 0 ? (
         <div className="card">
           <ul className="entry-list">
             {meals.map((e) => (
@@ -301,11 +343,11 @@ export default function Today() {
         <p className="muted">Nothing logged {isToday ? "yet today" : "this day"}.</p>
       )}
 
-      {profile && (
+      {profile && !off && (
         <section className="card coach">
           <h2>Coach</h2>
           <ul>
-            {coachTips({ profile, entries, byDay, foods, date, isToday, burned }).map((t, i) => (
+            {coachTips({ profile, entries, byDay, foods, date, isToday, burned, daysOff }).map((t, i) => (
               <li key={i} className={t.kind}>
                 {t.text}
                 {t.picks?.map((p) => (
@@ -328,7 +370,7 @@ export default function Today() {
         </Link>
       )}
 
-      {profile && (
+      {profile && !off && (
         <Nutrients
           profile={profile}
           entries={entries}
@@ -366,7 +408,7 @@ function duration(mins) {
 }
 
 // What you did this day: workouts save themselves, anything else you add.
-function Exercise({ date, isToday, moves, week, weight, height, onChange, onError }) {
+function Exercise({ date, isToday, hideCalories = false, moves, week, weight, height, onChange, onError }) {
   const [adding, setAdding] = useState(false);
   const blank = { by: "minutes", name: "", minutes: "", steps: "", pace: "average", effort: "moderate", calories: "" };
   const [form, setForm] = useState(blank);
@@ -435,7 +477,7 @@ function Exercise({ date, isToday, moves, week, weight, height, onChange, onErro
         <>
           <p className="exercise-total">
             {mins > 0 && duration(mins)}
-            {burn > 0 && (
+            {burn > 0 && !hideCalories && (
               <span className="muted">
                 {mins > 0 ? " · " : ""}about {burn.toLocaleString()} cal burned, added back to your day
               </span>
@@ -447,7 +489,7 @@ function Exercise({ date, isToday, moves, week, weight, height, onChange, onErro
                 <div>
                   <span className="fl-name">{m.name}</span>
                   <span className="muted small">
-                    {[m.minutes ? duration(m.minutes) : null, m.calories ? `about ${Math.round(m.calories)} cal` : null]
+                    {[m.minutes ? duration(m.minutes) : null, m.calories && !hideCalories ? `about ${Math.round(m.calories)} cal` : null]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
